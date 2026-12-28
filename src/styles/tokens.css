@@ -69,13 +69,14 @@
    frame and the toasts add it to their own spacing. It is zero until an AppTabBar is
    on the page of a narrow screen, so an app without one does not move by a pixel.
 
-   The width is the one useIsMobile() uses, and it meets Tailwind's `md`, where the bar
-   hides itself, at the default font size. The height is the bar's own. scroll-padding
-   keeps a control reached with Tab from stopping underneath the bar.           */
+   The width is in rem because Tailwind's `md`, where the bar hides itself, is. In px
+   the two would part for a reader who raised the browser's font size, and the bar
+   would cover the page with nothing making room for it. The height is the bar's own.
+   scroll-padding keeps a control reached with Tab from stopping underneath it. */
 :root {
   --dp-bottom-inset: 0px;
 }
-@media (max-width: 767px) {
+@media (width < 48rem) {
   :root:has([data-slot="app-tab-bar"]) {
     --dp-bottom-inset: calc(4rem + env(safe-area-inset-bottom, 0px));
     scroll-padding-bottom: var(--dp-bottom-inset);
