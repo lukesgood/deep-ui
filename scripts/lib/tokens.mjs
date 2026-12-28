@@ -53,6 +53,23 @@ export function over(fg, bg) {
 export const hex = (c) =>
   "#" + c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")
 
+const channel = (c) => {
+  const s = c / 255
+  return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)
+}
+
+const luminance = ([r, g, b]) =>
+  0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+
+/** WCAG 2.1 contrast ratio. Both colours are composited onto `ground` first, so
+ *  a translucent border is measured as it is actually seen. */
+export function contrast(fg, bg, ground = bg) {
+  const a = luminance(over(fg, ground))
+  const b = luminance(over(bg, ground))
+  const [hi, lo] = a > b ? [a, b] : [b, a]
+  return (hi + 0.05) / (lo + 0.05)
+}
+
 /* ── parsing ──────────────────────────────────────────────────────────────── */
 
 /**
@@ -339,6 +356,18 @@ export function resolveTokens(css, state = {}) {
   return out
 }
 
+/** Without its block, a palette would resolve to the one it inherits from and pass
+ *  every check twice over.
+ *  @param {Rule[]} rules @param {string[]} selectors */
+function requireBlocks(rules, selectors) {
+  for (const selector of selectors) {
+    const found = rules.some(
+      (r) => !r.media.length && r.selectors.some((s) => s.length === 1 && s[0] === selector)
+    )
+    if (!found) throw new Error(`${selector} block not found in tokens.css`)
+  }
+}
+
 /** Every palette a reader can actually be shown, as `[name, tokens]` pairs: light,
  *  dark, and each one again under `prefers-contrast: more` — then all of those once
  *  more under the indigo accent.
@@ -352,13 +381,7 @@ export function resolveTokens(css, state = {}) {
  *  @returns {[string, ReturnType<typeof resolveTokens>][]} */
 export function readThemes(css = readFileSync(TOKENS, "utf8")) {
   const rules = parseRules(css)
-  // Without its block, dark would resolve to light and pass every check twice over.
-  for (const selector of [":root", ".dark"]) {
-    const found = rules.some(
-      (r) => !r.media.length && r.selectors.some((s) => s.length === 1 && s[0] === selector)
-    )
-    if (!found) throw new Error(`${selector} block not found in tokens.css`)
-  }
+  requireBlocks(rules, [":root", ".dark"])
 
   const hasMore = rules.some((r) => r.media.includes("more"))
   const hasIndigo = rules.some((r) =>
@@ -377,4 +400,23 @@ export function readThemes(css = readFileSync(TOKENS, "utf8")) {
       })
     )
   return [...palettes(), ...(hasIndigo ? palettes("indigo") : [])]
+}
+
+/** The same for the inside of a `.dp-stage`. Apart from `readThemes`, because a stage
+ *  holds no chart and has fewer surfaces, so it is not measured by the same list. The
+ *  accents are left out: the stage is the same under each, which a test holds.
+ *
+ *  @param {string} [css]
+ *  @returns {[string, ReturnType<typeof resolveTokens>][]} */
+export function readStages(css = readFileSync(TOKENS, "utf8")) {
+  requireBlocks(parseRules(css), [":root", ".dark", ".dp-stage"])
+  return [false, true].flatMap((more) =>
+    [false, true].map((dark) => {
+      const name = `stage, ${dark ? "dark" : "light"}${more ? ", prefers-contrast: more" : ""}`
+      return /** @type {[string, ReturnType<typeof resolveTokens>]} */ ([
+        name,
+        resolveTokens(css, { dark, more, stage: true }),
+      ])
+    })
+  )
 }

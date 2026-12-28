@@ -3,12 +3,14 @@
  * Verifies the contrast claims the README makes in its Accessibility section.
  *
  * Reads the real token values out of src/styles/tokens.css — not a copy — and
- * measures every pair the components can actually produce, in both themes:
+ * measures every pair the components can actually produce, in every theme:
  *
  *   - a text token against all four surfaces, and against its own 10% tint
  *     (the ground a tinted button or an inline error really renders on)   >= 4.5:1
  *   - a foreground token against the fill it is printed on                >= 4.5:1
  *   - the solid status step, the chart ramp and the focus ring            >= 3.0:1
+ *
+ * The inside of a `.dp-stage` is measured the same way, on the two grounds it has.
  *
  * Anything it cannot parse is a failure, not a skip. A checker that quietly
  * ignores what it does not understand reports green for the wrong reason.
@@ -18,34 +20,18 @@
  *   node scripts/check-contrast.mjs [--verbose]
  */
 
-import { hex, over, readThemes } from "./lib/tokens.mjs"
+import { contrast, hex, over, readStages, readThemes } from "./lib/tokens.mjs"
 
 const VERBOSE = process.argv.includes("--verbose")
-
-/* ── colour ───────────────────────────────────────────────────────────────── */
-
-const channel = (c) => {
-  const s = c / 255
-  return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4)
-}
-
-const luminance = ([r, g, b]) =>
-  0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
-
-/** WCAG 2.1 contrast ratio. Both colours are composited onto `ground` first, so
- *  a translucent border is measured as it is actually seen. */
-function contrast(fg, bg, ground = bg) {
-  const a = luminance(over(fg, ground))
-  const b = luminance(over(bg, ground))
-  const [hi, lo] = a > b ? [a, b] : [b, a]
-  return (hi + 0.05) / (lo + 0.05)
-}
 
 const tint = (color, ground, alpha = 0.1) => over([...color.slice(0, 3), alpha], ground)
 
 /* ── what gets measured ───────────────────────────────────────────────────── */
 
 const SURFACES = ["--card", "--background", "--muted", "--sidebar"]
+
+/** The stage and its raised step. The other surfaces resolve to one of these two. */
+const STAGE_SURFACES = ["--background", "--muted"]
 
 /** Tokens used as words. WCAG 2.1 AA, normal text. */
 const TEXT = [
@@ -82,12 +68,23 @@ const EXCLUDED = {
   "--sidebar-ring": "duplicates --ring, which is asserted",
 }
 
+/** Not measured on the stage only; every other palette still answers for them. */
+const STAGE_EXCLUDED = {
+  "--chart-*": "charts are not placed on the stage",
+  "--dp-aqua": "names one colour and keeps it everywhere, so the stage does not redefine it; --dp-accent is what to use there",
+}
+
+const STAGE_SOLID = SOLID.filter((name) => name !== "--dp-aqua" && !name.startsWith("--chart-"))
+
 /* ── run ──────────────────────────────────────────────────────────────────── */
 
 /** Not just light and dark: `prefers-contrast: more` is a palette too, and so is
  *  each of those under an accent. See `readThemes` for how a conditional palette
  *  is merged onto its base. */
-const themes = readThemes()
+const palettes = [
+  ...readThemes().map(([name, T]) => [name, T, SURFACES, SOLID]),
+  ...readStages().map(([name, T]) => [name, T, STAGE_SURFACES, STAGE_SOLID]),
+]
 
 let checks = 0
 const failures = []
@@ -105,15 +102,15 @@ function check(theme, label, fg, bg, need, ground = bg) {
   }
 }
 
-for (const [theme, T] of themes) {
+for (const [theme, T, surfaceNames, solid] of palettes) {
   if (VERBOSE) console.log(`\n=== ${theme} ===`)
 
   for (const [name, value] of Object.entries(T)) {
     if (value.unparsed && !(name in EXCLUDED)) unparsed.push(`${theme} ${name}: ${value.unparsed}`)
   }
 
-  const surfaces = SURFACES.map((s) => [s, T[s]]).filter(([, v]) => v && !v.unparsed)
-  if (surfaces.length !== SURFACES.length) {
+  const surfaces = surfaceNames.map((s) => [s, T[s]]).filter(([, v]) => v && !v.unparsed)
+  if (surfaces.length !== surfaceNames.length) {
     throw new Error(`${theme}: could not resolve every surface token`)
   }
 
@@ -126,7 +123,7 @@ for (const [theme, T] of themes) {
     }
   }
 
-  for (const name of SOLID) {
+  for (const name of solid) {
     const fg = T[name]
     if (!fg || fg.unparsed) { unparsed.push(`${theme} ${name}`); continue }
     for (const [sn, sv] of surfaces) check(theme, `${name} on ${sn}`, fg, sv, 3.0)
@@ -145,6 +142,9 @@ for (const [theme, T] of themes) {
 console.log()
 for (const [name, why] of Object.entries(EXCLUDED)) {
   console.log(`  skip  ${name} — ${why}`)
+}
+for (const [name, why] of Object.entries(STAGE_EXCLUDED)) {
+  console.log(`  skip  ${name} on the stage — ${why}`)
 }
 console.log()
 

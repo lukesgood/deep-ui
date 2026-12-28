@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs"
 
 import { describe, expect, test } from "vitest"
 
-import { hex, readThemes, resolveTokens, TOKENS } from "../scripts/lib/tokens.mjs"
+import { contrast, hex, readStages, readThemes, resolveTokens, TOKENS } from "../scripts/lib/tokens.mjs"
 
 /** The reader behind `check:contrast` and `check:palette`. When it disagrees with the
  *  browser about which declaration wins, both checks measure a palette nobody sees and
@@ -43,13 +43,69 @@ test("prefers-contrast still wins under an accent", () => {
       expect(at({ dark, accent: "indigo", more: true })[n], n).toEqual(at({ dark, more: true })[n])
 })
 
+/** Every token the print block sets on the root, read from the file so that a token
+ *  added there is covered without anyone remembering to add it here. */
+const paperTokens = [
+  ...(real.match(/@media print \{\s*:root,[^{]*\{([^}]*)\}/)?.[1] ?? "").matchAll(/(--[\w-]+)\s*:/g),
+].map((m) => m[1])
+
 test("paper is paper under every accent and theme", () => {
+  expect(paperTokens).toEqual(expect.arrayContaining(["--background", "--input", "--dp-stage", "--dp-stage-raised"]))
   for (const dark of [false, true]) {
     const t = at({ dark, accent: "indigo", print: true })
     expect(hex(t["--background"])).toBe("#ffffff")
     expect(hex(t["--foreground"])).toBe("#000000")
     expect(hex(t["--card-foreground"])).toBe("#000000")
+    expect(hex(t["--dp-stage"])).toBe("#ffffff")
+    expect(hex(t["--dp-stage-raised"])).toBe("#ffffff")
+    for (const n of paperTokens) expect(t[n], n).toEqual(at({ dark, print: true })[n])
   }
+})
+
+test("the stage is the same under every accent", () => {
+  for (const dark of [false, true])
+    for (const n of ["--background", "--foreground", "--primary", "--muted-foreground", "--dp-good"])
+      expect(at({ dark, stage: true, accent: "indigo" })[n], n).toEqual(at({ dark, stage: true })[n])
+})
+
+test("the stage stands on the ground its page gives it", () => {
+  for (const [dark, stage, raised] of [[false, "#0a1230", "#182347"], [true, "#050817", "#121a35"]] as const) {
+    const t = at({ dark, stage: true })
+    for (const n of ["--background", "--card", "--sidebar"]) expect(hex(t[n]), n).toBe(stage)
+    for (const n of ["--muted", "--secondary", "--accent", "--sidebar-accent"]) expect(hex(t[n]), n).toBe(raised)
+  }
+})
+
+test("a printed stage is dark ink on white", () => {
+  for (const dark of [false, true]) for (const accent of [undefined, "indigo"] as const) {
+    const t = at({ dark, accent, print: true, stage: true })
+    expect(hex(t["--dp-stage"])).toBe("#ffffff")
+    expect(hex(t["--background"])).toBe("#ffffff")
+    for (const n of ["--foreground", "--muted-foreground", "--primary", "--destructive",
+      "--sidebar-foreground", "--dp-good-text", "--dp-warn-text", "--dp-bad-text", "--dp-managed"])
+      expect(contrast(t[n], t["--background"]), n).toBeGreaterThanOrEqual(4.5)
+  }
+})
+
+test("a printed stage stays legible on its own fills, and shows its shapes", () => {
+  for (const dark of [false, true]) for (const more of [false, true]) {
+    const t = at({ dark, more, print: true, stage: true })
+    for (const n of ["--card", "--secondary", "--accent", "--primary", "--sidebar-accent", "--sidebar-primary"])
+      expect(contrast(t[`${n}-foreground`], t[n]), n).toBeGreaterThanOrEqual(4.5)
+    for (const n of ["--ring", "--dp-accent", "--dp-good", "--dp-warn", "--dp-bad", "--dp-done", "--dp-idle"])
+      expect(contrast(t[n], t["--background"]), n).toBeGreaterThanOrEqual(3)
+    // More contrast moves the same borders, and paper has to come after it.
+    for (const n of ["--border", "--sidebar-border", "--input"]) expect(hex(t[n]), n).toBe("#999999")
+  }
+})
+
+test("the stage has a palette of its own for each theme and each contrast", () => {
+  const stages = readStages()
+  expect(stages.map(([n]) => n)).toEqual([
+    "stage, light", "stage, dark",
+    "stage, light, prefers-contrast: more", "stage, dark, prefers-contrast: more",
+  ])
+  expect(stages.map(([, t]) => hex(t["--border"]))).toEqual(["#2b3764", "#2b3764", "#7f8cbb", "#7f8cbb"])
 })
 
 test("the accent token moves and --dp-aqua does not", () => {
@@ -253,5 +309,10 @@ describe("shapes it does not follow", () => {
 
   test("a stylesheet with no dark palette is an error, not light measured twice", () => {
     expect(() => readThemes(`:root { --border: #111111; }`)).toThrow(".dark block not found")
+  })
+
+  test("a stylesheet with no stage is an error, not the page measured again", () => {
+    const s = `:root { --border: #111111; } .dark { --border: #222222; }`
+    expect(() => readStages(s)).toThrow(".dp-stage block not found")
   })
 })

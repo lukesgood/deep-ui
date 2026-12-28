@@ -209,6 +209,10 @@
   /* Finished, and not started. Shapes only, so there is no text step. */
   --dp-done: #1579ad;
   --dp-idle: #74838b;
+  /* The two grounds of .dp-stage, below. They live here and not in that rule so an app
+     frame can paint itself navy without changing what every token inside it means. */
+  --dp-stage: #0a1230;
+  --dp-stage-raised: #182347;
   --dp-good: #0f9b6b;
   --dp-warn: #c17700;
   --dp-bad: #bd183c;
@@ -261,6 +265,8 @@
   --dp-accent: #22c3d6;
   --dp-done: #5aaeea;
   --dp-idle: #71809a;
+  --dp-stage: #050817;
+  --dp-stage-raised: #121a35;
   --dp-good: #2dd4a7;
   --dp-warn: #fbbf24;
   --dp-bad: #fb7185;
@@ -336,6 +342,65 @@
   --dp-accent: #929bff;
 }
 
+/* ── The stage ───────────────────────────────────────────────────────────────
+   A navy ground for navigation and page headings. Inside .dp-stage the tokens keep
+   their names and take values that work on navy, so a Button, a Badge or a Sidebar
+   stands on it without knowing. It looks the same under every accent.
+
+   There is no `.dark .dp-stage`: the grounds are the only values that differ between
+   the themes, and they follow --dp-stage and --dp-stage-raised.
+
+   Nothing can turn the tokens back, so keep a white work area out of the stage rather
+   than inside it, and keep charts out too: the ramp is not measured on navy. Menus and
+   dialogs opened from here render into <body> and take the page's colours, on purpose.
+
+   This sits before the contrast and print blocks because it ties with their .dp-stage
+   rules on specificity: whichever comes last wins.                              */
+.dp-stage {
+  --background: var(--dp-stage);
+  --foreground: #ffffff;
+  --card: var(--dp-stage);
+  --card-foreground: #ffffff;
+  --primary: #35c3dc;
+  --primary-foreground: #061126;
+  --secondary: var(--dp-stage-raised);
+  --secondary-foreground: #ffffff;
+  --muted: var(--dp-stage-raised);
+  --muted-foreground: #b9c4e6;
+  --accent: var(--dp-stage-raised);
+  --accent-foreground: #ffffff;
+  --destructive: #ff8297;
+  --border: #2b3764;
+  --input: #6d7aa8;
+  --ring: #35c3dc;
+  --sidebar: var(--dp-stage);
+  --sidebar-foreground: #d5ddf5;
+  --sidebar-primary: #35c3dc;
+  --sidebar-primary-foreground: #061126;
+  --sidebar-accent: var(--dp-stage-raised);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #2b3764;
+  --sidebar-ring: #35c3dc;
+  --dp-accent: #35c3dc;
+  --dp-done: #7f9bff;
+  --dp-idle: #6573a6;
+  --dp-good: #4fd3a2;
+  --dp-warn: #f3b64a;
+  --dp-bad: #ff7089;
+  --dp-good-text: #4fd3a2;
+  --dp-warn-text: #f3b64a;
+  --dp-bad-text: #ff8297;
+  --dp-managed: #5fd0e6;
+}
+
+/* In a layer, unlike the tokens above, so a Tailwind class can still override it. */
+@layer components {
+  .dp-stage {
+    background-color: var(--dp-stage);
+    color: var(--foreground);
+  }
+}
+
 /* ── More contrast, if the reader asked their OS for it ──────────────────────
    `prefers-contrast: more` is a request, and it costs nothing to honour: only the
    three tokens that sit lowest move, and only far enough. Body text and the accent
@@ -360,6 +425,11 @@
     --input: rgb(255 255 255 / 0.465);
     --sidebar-border: rgb(255 255 255 / 0.335);
   }
+  /* Only the borders: everything else on the stage is already past these targets. */
+  .dp-stage {
+    --border: #7f8cbb;
+    --sidebar-border: #7f8cbb;
+  }
 }
 
 /* ── Print ───────────────────────────────────────────────────────────────────
@@ -382,6 +452,41 @@
     --muted-foreground: #333333;
     --border: #999999;
     --input: #999999;
+    --dp-stage: #ffffff;
+    --dp-stage-raised: #ffffff;
+  }
+
+  /* White grounds are not enough on the stage: its ink was chosen for navy, and on
+     paper --primary would be 2.1:1. Words go black, status colours go back to the
+     light theme's, and what sits on a black fill goes white. */
+  .dp-stage {
+    --foreground: #000000;
+    --card-foreground: #000000;
+    --primary: #000000;
+    --primary-foreground: #ffffff;
+    --secondary-foreground: #000000;
+    --muted-foreground: #333333;
+    --accent-foreground: #000000;
+    --destructive: #bd183c;
+    --border: #999999;
+    --input: #999999;
+    --ring: #000000;
+    --sidebar-foreground: #333333;
+    --sidebar-primary: #000000;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent-foreground: #000000;
+    --sidebar-border: #999999;
+    --sidebar-ring: #000000;
+    --dp-accent: #066c7d;
+    --dp-done: #1579ad;
+    --dp-idle: #74838b;
+    --dp-good: #0f9b6b;
+    --dp-warn: #c17700;
+    --dp-bad: #bd183c;
+    --dp-good-text: #0b704d;
+    --dp-warn-text: #8c5600;
+    --dp-bad-text: #bd183c;
+    --dp-managed: #0d6b85;
   }
 
   [data-slot="sidebar"],
