@@ -4,7 +4,7 @@
 rather than left at a default grey, elevation is carried by a two-stop shadow plus a faint
 top hairline, and a single gradient does all the emphasis work.
 
-Theme tokens plus 49 UI primitives, packaged as a **copy-in source template** you can drop
+Theme tokens plus 54 UI primitives, packaged as a **copy-in source template** you can drop
 into any React app. MIT licensed — copy it, edit it, ship it.
 
 Currently **v0.1.0**. Since you copy the source rather than install it, a version is not
@@ -56,7 +56,7 @@ npm run demo    # http://localhost:5173
 ```
 src/
   styles/tokens.css       the whole theme: light/dark vars, @theme mapping, .dp-* utilities
-  components/ui/*.tsx     49 primitives (shadcn "base-nova" style, built on @base-ui/react)
+  components/ui/*.tsx     54 primitives (shadcn "base-nova" style, built on @base-ui/react)
   lib/utils.ts            cn()
   lib/markdown.ts         the Markdown parser that components/ui/markdown.tsx renders
   lib/toast.tsx           ToastProvider + useToast()
@@ -544,7 +544,7 @@ primitive. The popup tier lands with the first of `dialog`, `sheet`, `popover`,
 `tooltip`, `dropdown-menu`, `context-menu`, `select`, `combobox`, `navigation-menu`,
 `menubar` or `preview-card` — a second one adds about 70 kB, not another 193.
 
-So the useful shape is three tiers, not forty-nine numbers: **markdown** and
+So the useful shape is three tiers, not fifty-four numbers: **markdown** and
 **error-box** cost about 12 kB and nothing else; anything styled adds `tailwind-merge`
 once; anything that floats adds the positioning engine once.
 
@@ -731,7 +731,7 @@ npm run check        # everything below, which is exactly what CI runs
 ```bash
 npm run typecheck       # the template and the tests
 npm run lint            # jsx-a11y and react-hooks; not a style tool
-npm test                # 289 tests — every component mounts, plus the behaviour above
+npm test                # 335 tests — every component mounts, plus the behaviour above
 npm run verify:tests    # breaks the code on purpose; the tests have to notice
 npm run check:tokens    # no literal colours, no raw z-index, no untranslatable labels
 npm run check:portable  # src/ imports nothing a copy would not have

@@ -124,6 +124,13 @@ your own copy, not just what moved in this repo.
   it follows the accent. The colour is the same under the default one.
   **In your copy:** re-copy `lib/toast.tsx` together with `tokens.css`; without the new
   token the icon loses its colour.
+- **Toasts stand clear of a tab bar.** Their distance from the bottom edge adds
+  `--dp-bottom-inset`, a new token that is zero until an `AppTabBar` is on the page of a
+  narrow screen. Without one they do not move.
+  **In your copy:** re-copy `lib/toast.tsx` together with `styles/tokens.css`; without the
+  token the whole offset is invalid and the toasts lose their place. If you edited your
+  `tokens.css`, take the "Bottom inset" block and, in the print block, the rule that sets
+  the inset back to zero and the two selectors that hide the app frame's menus.
 - `leading-none` on labels and titles became `leading-tight`. A line-height of exactly
   1 leaves no room for the marks Thai, Vietnamese and Devanagari put above and below
   the line, and clips them.
@@ -134,6 +141,33 @@ your own copy, not just what moved in this repo.
 
 ### Added
 
+- **`components/ui/list-detail.tsx`** — a list beside the detail of one of its items, and
+  on a narrow screen the one in place of the other, with a way back. The app holds the
+  selection, so it can refuse a change while a draft is unsaved. Items are buttons, or
+  links through `render`, in which case the address decides. On a narrow screen focus
+  goes to the detail when it opens and to the chosen item on the way back; on a wide one
+  it stays put. Going back on a narrow screen unmounts the detail: keeping an unsaved
+  draft is the app's part.
+  **In your copy:** new file; take it or leave it. It needs `button`,
+  `hooks/use-mobile.ts` and the new `lib/strings.tsx`.
+- **`components/ui/app-frame.tsx`** — the shell of an app with a handful of sections:
+  navy around a work area, with the menu as a rail on wide screens and a bottom bar on
+  narrow ones. Past eight or so sections, use `<Sidebar tone="stage">` instead.
+  **In your copy:** new file; take it or leave it. It needs the new `styles/tokens.css`,
+  for the stage and for the room it leaves above the bottom bar.
+- **`components/ui/stage.tsx`** — the head of a page on the stage: a title with its
+  actions, and under them one large figure beside a sentence or a `SegmentBar`.
+  **In your copy:** new file; take it or leave it. It needs the new `styles/tokens.css`.
+- **`components/ui/segment-bar.tsx`** — how many things are in each state, as blocks with
+  a legend that says the same in words, so that the colours are never the only carrier.
+  **In your copy:** new file; take it or leave it. It needs the new `styles/tokens.css`
+  and `lib/strings.tsx`.
+- **`components/ui/stat.tsx`** — one number with its name, for use inside a `dl`.
+  **In your copy:** new file; take it or leave it.
+- **Two strings in `lib/strings.tsx`**: `listDetail.back` ("Back to the list") and
+  `segmentBar.empty` ("Nothing yet").
+  **In your copy:** re-copy `lib/strings.tsx`, or add the two keys to yours, and to your
+  translations if you have any.
 - **The stage** — `.dp-stage`, a navy ground for navigation and page headings. Inside it
   the existing tokens take values that work on navy, so a `Button`, a `Badge` or an
   `Input` stands on it unchanged. It is the same under every accent, raises its borders
