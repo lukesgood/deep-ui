@@ -1,4 +1,5 @@
 import * as React from "react"
+import { createPortal } from "react-dom"
 import {
   ArrowUpRight, Bold, Check, ChevronDown, CircleAlert, Copy, Database, Inbox,
   Italic, List, MoreHorizontal, Pencil, RefreshCw, Trash2, TriangleAlert, Underline,
@@ -12,6 +13,9 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import {
+  AppFrame, AppFrameMain, AppRail, AppRailItem, AppTabBar, AppTabBarItem, AppWorkspace,
+} from "@/components/ui/app-frame"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -53,6 +57,9 @@ import {
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  ListDetail, ListDetailItem, ListDetailList, ListDetailPane,
+} from "@/components/ui/list-detail"
 import { Markdown } from "@/components/ui/markdown"
 import { Menubar } from "@/components/ui/menubar"
 import { Meter, MeterLabel, MeterTrack, MeterValue } from "@/components/ui/meter"
@@ -78,6 +85,7 @@ import {
 } from "@/components/ui/preview-card"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { SegmentBar } from "@/components/ui/segment-bar"
 import { Slider, SliderLabel, SliderTrack, SliderValue } from "@/components/ui/slider"
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -87,6 +95,10 @@ import {
   Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger,
 } from "@/components/ui/sheet"
 import { Skeleton } from "@/components/ui/skeleton"
+import {
+  Stage, StageActions, StageFigure, StageSummary, StageTitle,
+} from "@/components/ui/stage"
+import { Stat, StatHint, StatLabel, StatValue } from "@/components/ui/stat"
 import { Switch } from "@/components/ui/switch"
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -179,7 +191,7 @@ const Grid = ({ children }: { children: React.ReactNode }) => (
 )
 
 /** Reads the live computed value of a CSS variable, and re-reads it when the theme
- *  class flips — so every swatch on the page shows the value actually in effect. */
+ *  class or the accent flips — so every swatch on the page shows the value actually in effect. */
 function useTokenValues(names: readonly string[]) {
   const [values, setValues] = React.useState<Record<string, string>>({})
   React.useEffect(() => {
@@ -193,7 +205,7 @@ function useTokenValues(names: readonly string[]) {
     const observer = new MutationObserver(read)
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["class", "style"],
+      attributeFilter: ["class", "style", "data-dp-accent"],
     })
     return () => observer.disconnect()
   }, [names])
@@ -240,15 +252,20 @@ const SURFACES = [
   ["--sidebar", "the sunken rail"],
   ["--border", "hairlines"],
   ["--input", "field edges"],
+  ["--dp-stage", "the navy ground"],
+  ["--dp-stage-raised", "a fill on it"],
 ] as const
 
 const BRAND = [
   ["--primary", "the one current"],
+  ["--dp-accent", "the accent in force"],
   ["--ring", "focus"],
   ["--destructive", "danger"],
   ["--foreground", "body text"],
   ["--muted-foreground", "secondary text"],
   ["--dp-managed", "provider-managed"],
+  ["--dp-done", "finished"],
+  ["--dp-idle", "not started"],
 ] as const
 
 const CHARTS = [
@@ -1309,6 +1326,280 @@ function AssistantSection() {
   )
 }
 
+/* ────────────────────────────── the stage ─────────────────────────────── */
+
+const GROUNDS = [
+  { name: "a card", className: "border" },
+  { name: "the stage", className: "dp-stage" },
+] as const
+
+const PERIODS = { day: "Last day", week: "Last week", month: "Last month" }
+
+const DESTINATIONS = [
+  { label: "Runs", icon: <RefreshCw />, current: true },
+  { label: "Datasets", icon: <Database /> },
+  { label: "Inbox", icon: <Inbox />, badge: 2 },
+]
+
+const RUNS = [
+  { id: "billing", title: "billing_export", state: "Failed on the third retry", note: "Ask for a new credential" },
+  { id: "sessions", title: "sessions_hourly", state: "Finished in 4 minutes", note: "" },
+  { id: "regions", title: "dim_regions", state: "Waiting for sessions_hourly", note: "" },
+]
+
+/** A small window of its own, for parts that measure the one they are in: the rail and
+ *  the tab bar swap at a viewport width, the bar pins itself to the bottom edge, and
+ *  `AppWorkspace` is a `main`, which this page already has. In a panel all of that would
+ *  happen to the gallery. In an iframe it happens to the iframe.
+ *
+ *  The children stay in this page's React tree. Only their elements are in the other
+ *  document, which is why it needs a copy of the stylesheet and of the theme. */
+function Screen({ title, className = "", children }: {
+  title: string
+  className?: string
+  children: React.ReactNode
+}) {
+  const frame = React.useRef<HTMLIFrameElement>(null)
+  const [body, setBody] = React.useState<HTMLElement | null>(null)
+
+  React.useEffect(() => {
+    const from = document.documentElement
+    const to = frame.current?.contentDocument?.documentElement
+    if (!body || !to) return
+    const follow = () => {
+      to.lang = from.lang
+      to.className = from.className
+      if (from.dataset.dpAccent) to.dataset.dpAccent = from.dataset.dpAccent
+      else delete to.dataset.dpAccent
+    }
+    follow()
+    const observer = new MutationObserver(follow)
+    observer.observe(from, { attributeFilter: ["class", "data-dp-accent", "lang"] })
+    return () => observer.disconnect()
+  }, [body])
+
+  return (
+    <iframe
+      ref={frame}
+      title={title}
+      srcDoc="<!doctype html>"
+      className={`rounded-lg border ${className}`}
+      onLoad={(event) => {
+        const inside = event.currentTarget.contentDocument
+        if (!inside) return
+        document.head
+          .querySelectorAll("style, link[rel=stylesheet]")
+          .forEach((sheet) => inside.head.append(sheet.cloneNode(true)))
+        setBody(inside.body)
+      }}
+    >
+      {body && createPortal(children, body)}
+    </iframe>
+  )
+}
+
+/** The same children twice, in a window wide enough for the rail and in a narrow one.
+ *  Where the first has no room to be wide, the second would only repeat it. */
+function Screens({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="@container flex flex-col gap-4">
+      <Screen title={title} className="h-80 w-full">{children}</Screen>
+      <Screen title={`${title}, on a narrow screen`} className="hidden h-96 w-80 @3xl:block">
+        {children}
+      </Screen>
+    </div>
+  )
+}
+
+function StageSection() {
+  const [run, setRun] = React.useState<string | null>("billing")
+  const chosen = RUNS.find((r) => r.id === run)
+
+  return (
+    <div className="space-y-4">
+      <Panel
+        title="The same parts on two grounds"
+        note="Inside .dp-stage every token takes a value that works on navy, so nothing here was told where it stands. The stage looks the same under both accents. The select opens in the page's own colours: popups render into the body, outside the stage."
+      >
+        <div className="grid gap-4 lg:grid-cols-2">
+          {GROUNDS.map((ground) => (
+            <div key={ground.name} className={`min-w-0 space-y-4 rounded-lg p-4 ${ground.className}`}>
+              <p className="text-xs text-muted-foreground">On {ground.name}</p>
+              <div className="flex flex-wrap gap-2">
+                {BUTTON_VARIANTS.map((v) => (
+                  <Button key={v} variant={v}>{v}</Button>
+                ))}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {BADGE_VARIANTS.map((v) => (
+                  <Badge key={v} variant={v}>{v}</Badge>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <Input aria-label={`Search on ${ground.name}`} placeholder="Search runs" />
+                <Select items={PERIODS} defaultValue="week">
+                  <SelectTrigger aria-label={`Period on ${ground.name}`}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(PERIODS).map(([value, label]) => (
+                      <SelectItem key={value} value={value}>{label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <Input aria-label={`Name on ${ground.name}`} aria-invalid defaultValue="not-a-valid-name" />
+              <div className="flex flex-wrap gap-4">
+                {(["default", "line"] as const).map((variant) => (
+                  <Tabs key={variant} defaultValue="runs">
+                    <TabsList variant={variant} aria-label={`Views on ${ground.name}, ${variant}`}>
+                      <TabsTrigger value="runs">Runs</TabsTrigger>
+                      <TabsTrigger value="schema">Schema</TabsTrigger>
+                    </TabsList>
+                  </Tabs>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Panel>
+
+      <Grid>
+        <Panel
+          title="SegmentBar"
+          note="Up to 30 items, one block is one item. Past that, each state is one block as wide as its share. The legend is always drawn, so the colours are never the only carrier."
+        >
+          <div className="space-y-5">
+            <SegmentBar
+              segments={[
+                { tone: "done", label: "Done", count: 4 },
+                { tone: "good", label: "On track", count: 6 },
+                { tone: "warn", label: "At risk", count: 2 },
+                { tone: "bad", label: "Late", count: 1 },
+                { tone: "idle", label: "Not started", count: 3 },
+              ]}
+            />
+            <SegmentBar
+              segments={[
+                { tone: "good", label: "Healthy", count: 412 },
+                { tone: "active", label: "Running", count: 37 },
+                { tone: "bad", label: "Failed", count: 2 },
+              ]}
+            />
+            <SegmentBar segments={[]} />
+          </div>
+        </Panel>
+
+        <Panel
+          title="Stat"
+          note="One number with its name, inside a dl you write, so several read as one list. The tones are the text steps, because a number is a word here and not a shape."
+        >
+          <dl className="grid grid-cols-2 gap-4">
+            <Stat>
+              <StatLabel>Rows loaded</StatLabel>
+              <StatValue>1,408,222</StatValue>
+              <StatHint>since midnight</StatHint>
+            </Stat>
+            <Stat>
+              <StatLabel>Checks passed</StatLabel>
+              <StatValue tone="good">98%</StatValue>
+              <StatHint>of 214</StatHint>
+            </Stat>
+            <Stat>
+              <StatLabel>Running late</StatLabel>
+              <StatValue tone="warn">3</StatValue>
+            </Stat>
+            <Stat>
+              <StatLabel>Failed</StatLabel>
+              <StatValue tone="bad">2</StatValue>
+            </Stat>
+          </dl>
+        </Panel>
+      </Grid>
+
+      <Panel
+        title="Stage"
+        note="The head of a page: a title with its actions, and under them one figure beside a sentence or a SegmentBar. Here it is a summary box inside a page, so it renders a div, has a radius, and its title is not an h1."
+      >
+        <Stage render={<div />} className="rounded-2xl">
+          <StageTitle render={<h3 />}>Nightly load</StageTitle>
+          <StageActions>
+            <Button variant="outline">Schedule</Button>
+            <Button>Run now</Button>
+          </StageActions>
+          <StageFigure label="Loaded" value={62} unit="%" />
+          <StageSummary>
+            <p className="text-base">Two datasets failed. Start with billing_export.</p>
+            <SegmentBar
+              segments={[
+                { tone: "done", label: "Loaded", count: 8 },
+                { tone: "bad", label: "Failed", count: 2 },
+                { tone: "idle", label: "Waiting", count: 3 },
+              ]}
+            />
+          </StageSummary>
+        </Stage>
+      </Panel>
+
+      <Panel
+        title="AppFrame"
+        note="Navy around a work area, for up to eight or so sections. The menu is a rail from 768px and a bar at the bottom below that, so this is drawn in small windows of its own. Real items are links: give them an href, or your router's link through render."
+      >
+        <Screens title="AppFrame example">
+          <AppFrame>
+            <AppRail label="Main">
+              {DESTINATIONS.map(({ label, ...item }) => (
+                <AppRailItem key={label} render={<button type="button" />} {...item}>
+                  {label}
+                </AppRailItem>
+              ))}
+            </AppRail>
+            <AppFrameMain>
+              <Stage>
+                <StageTitle>Runs</StageTitle>
+              </Stage>
+              <AppWorkspace>
+                <p className="text-sm">The work area is the page's main, and the page scrolls, not this.</p>
+              </AppWorkspace>
+            </AppFrameMain>
+            <AppTabBar label="Main, bottom bar">
+              {DESTINATIONS.map(({ label, ...item }) => (
+                <AppTabBarItem key={label} render={<button type="button" />} {...item}>
+                  {label}
+                </AppTabBarItem>
+              ))}
+            </AppTabBar>
+          </AppFrame>
+        </Screens>
+      </Panel>
+
+      <Panel
+        title="ListDetail"
+        note="The app holds the selection, so it can refuse a change. Below 768px the detail takes the list's place, and going back unmounts it: a note typed here is lost, because this example keeps no draft."
+      >
+        <ListDetail selected={run} onSelectedChange={setRun}>
+          <ListDetailList label="Runs">
+            {RUNS.map((r) => (
+              <ListDetailItem key={r.id} value={r.id}>
+                {r.title}
+              </ListDetailItem>
+            ))}
+          </ListDetailList>
+          <ListDetailPane label={chosen?.title ?? "Run"} empty="Choose a run to read about it.">
+            {chosen && (
+              <div key={chosen.id} className="space-y-3">
+                <h3 className="font-semibold">{chosen.title}</h3>
+                <p className="text-sm text-muted-foreground">{chosen.state}</p>
+                <Textarea aria-label="Note" placeholder="Add a note" defaultValue={chosen.note} />
+              </div>
+            )}
+          </ListDetailPane>
+        </ListDetail>
+      </Panel>
+    </div>
+  )
+}
+
 /* ───────────────────────────────── index ────────────────────────────────── */
 
 export const SECTIONS = [
@@ -1367,5 +1658,12 @@ export const SECTIONS = [
     icon: "Type",
     note: "Alerts, errors, empty states, and rendered model output.",
     render: FeedbackSection,
+  },
+  {
+    id: "stage",
+    title: "Stage",
+    icon: "PanelTop",
+    note: "The navy ground, the parts that go on it, and the two layouts that go with them.",
+    render: StageSection,
   },
 ] as const
