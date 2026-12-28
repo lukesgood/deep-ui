@@ -34,9 +34,10 @@ import { useConfirm } from "@/lib/confirm"
  *  only when the note differs from the saved one, because a question that comes every time
  *  is soon answered without reading it.
  *
- *  It covers this screen and no more. In an app the menu and the browser's own back
- *  button leave it too, and closing the tab does: that is for your router's blocker and
- *  for `beforeunload`, with `isDirty` as the condition for both.
+ *  It covers what this file can do and no more. "New request" does nothing yet: once it
+ *  leaves the open request, send it through `choose`, or ask on the same condition. The
+ *  menu, the browser's own back button and closing the tab leave the screen as well, and
+ *  those are for your router's blocker and for `beforeunload`, again with `isDirty`.
  *
  *  **The draft lives above the pane.** On a phone going back removes the pane, and a draft
  *  held inside it would be gone before anyone could ask.
@@ -227,7 +228,11 @@ export function ListDetailTemplate() {
   return (
     <SidebarProvider
       open={sidebarOpen && !isTight}
-      onOpenChange={setSidebarOpen}
+      // Ctrl+B still asks while there is no room, and nothing would show that it had
+      // changed what the reader gets on a wider screen.
+      onOpenChange={(open) => {
+        if (!isTight) setSidebarOpen(open)
+      }}
       className="bg-[var(--dp-stage)]"
     >
       <Sidebar tone="stage" collapsible="icon">
@@ -306,7 +311,8 @@ export function ListDetailTemplate() {
 function Menu() {
   return (
     <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col">
-      <SidebarContent>
+      {/* As icons it does not scroll by default, and a low window would cut the last off. */}
+      <SidebarContent className="group-data-[collapsible=icon]:overflow-y-auto">
         {SECTIONS.map(({ label, items }) => (
           <SidebarGroup key={label}>
             <SidebarGroupLabel>{label}</SidebarGroupLabel>
@@ -362,13 +368,16 @@ function StateBadge({ state }: { state: State }) {
   )
 }
 
-/** Three lines, each with one job, so that the eye can run down any of them. */
+/** Three lines, each with one job, so that the eye can run down any of them.
+ *
+ *  The `{" "}` between them does not show. It keeps the words of the button's name apart
+ *  wherever that is put together from the text alone, without the layout. */
 function RequestItem({ request }: { request: Request }) {
   const { days, unit } = age(request)
 
   return (
     <ListDetailItem value={request.id} className="space-y-1 py-3 data-active:font-normal">
-      <span data-title="" className="block font-semibold">{request.title}</span>{" "}
+      <span className="block font-semibold">{request.title}</span>{" "}
       <span className="block text-xs text-muted-foreground">{request.place}</span>{" "}
       <span className="flex items-center justify-between gap-2 pt-1">
         <StateBadge state={request.state} />{" "}

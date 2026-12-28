@@ -163,9 +163,9 @@ test("the days in the list are the days in the detail", async () => {
 test("on a phone, Back asks as well, and leaves for the list only when told to", async () => {
   onPhone()
   show()
-  const title = requests()[1].querySelector("[data-title]")!.textContent!
   fireEvent.click(requests()[1])
   await waitFor(() => expect(screen.queryByRole("region", { name: "Requests" })).toBeNull())
+  const title = within(screen.getByRole("main")).getByRole("heading", { level: 2 }).textContent!
   type("draft")
   press("Back to the list")
   fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }))
@@ -190,15 +190,35 @@ test("on a phone the menu opens from the header and closes on a choice", async (
   await waitFor(() => expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull())
 })
 
-test("between a phone and a laptop the menu keeps to its icons", () => {
+test("between a phone and a laptop the menu keeps to its icons, and to what was chosen for wider", () => {
+  let tight = true
+  const listeners = new Set<() => void>()
   vi.stubGlobal("matchMedia", (media: string) => ({
-    matches: media.includes("64rem"), media, onchange: null,
-    addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {},
+    matches: tight && media.includes("64rem"), media, onchange: null,
+    addEventListener: (_: string, notify: () => void) => listeners.add(notify),
+    removeEventListener: (_: string, notify: () => void) => listeners.delete(notify),
+    addListener() {}, removeListener() {},
     dispatchEvent: () => false,
   }))
-  show()
+  const resize = (isTight: boolean) => act(() => {
+    tight = isTight
+    listeners.forEach((notify) => notify())
+  })
+  const toggle = () => fireEvent.keyDown(window, { key: "b", ctrlKey: true })
   const state = () => document.querySelector('[data-slot="sidebar"]')!.getAttribute("data-state")
+
+  show()
   expect(state()).toBe("collapsed")
-  fireEvent.keyDown(window, { key: "b", ctrlKey: true })
+  toggle()
+  expect(state()).toBe("collapsed")
+
+  // Closed by hand where there is room for it, and pressed again where there is not.
+  resize(false)
+  expect(state()).toBe("expanded")
+  toggle()
+  expect(state()).toBe("collapsed")
+  resize(true)
+  toggle()
+  resize(false)
   expect(state()).toBe("collapsed")
 })
