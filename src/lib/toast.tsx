@@ -28,7 +28,8 @@ const TOAST_DURATION = 4000
 const TONE: Record<ToastType, { icon: typeof Info; color: string }> = {
   success: { icon: CheckCircle, color: "var(--dp-good)" },
   error: { icon: AlertCircle, color: "var(--dp-bad)" },
-  info: { icon: Info, color: "var(--dp-accent)" },
+  // The fallbacks here and on the viewport are for a `tokens.css` older than this file.
+  info: { icon: Info, color: "var(--dp-accent,var(--dp-aqua))" },
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -69,7 +70,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         data-slot="toast-viewport"
         role="region"
         aria-label={strings["toast.region"]}
-        className="fixed right-4 bottom-[calc(1rem+var(--dp-bottom-inset))] z-[var(--dp-z-toast)] flex flex-col gap-2"
+        className="fixed right-4 bottom-[calc(1rem+var(--dp-bottom-inset,0px))] z-[var(--dp-z-toast)] flex flex-col gap-2"
       >
         {toasts.map((t) => {
           const { icon: Icon, color } = TONE[t.type]

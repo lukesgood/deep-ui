@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
-import { cleanup, render, screen, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 
 import {
   AppFrame,
@@ -11,7 +11,7 @@ import {
   AppWorkspace,
 } from "@/components/ui/app-frame"
 import { Stage, StageTitle } from "@/components/ui/stage"
-import { ToastProvider } from "@/lib/toast"
+import { ToastProvider, useToast } from "@/lib/toast"
 
 afterEach(cleanup)
 
@@ -83,7 +83,21 @@ test("an item takes the app's own link", () => {
   expect(link.getAttribute("data-slot")).toBe("app-rail-item")
 })
 
+/** The whole class, with its fallback: without one an older `tokens.css` makes the offset
+ *  invalid, and the toast ends up off the screen. */
 test("a toast makes room for whatever is pinned to the bottom", () => {
   render(<ToastProvider><p /></ToastProvider>)
-  expect(document.querySelector('[data-slot="toast-viewport"]')!.className).toContain("--dp-bottom-inset")
+  const viewport = document.querySelector('[data-slot="toast-viewport"]')!
+  expect([...viewport.classList]).toContain("bottom-[calc(1rem+var(--dp-bottom-inset,0px))]")
+})
+
+test("an info toast keeps a colour where there is no accent token yet", () => {
+  function Raise() {
+    const { toast } = useToast()
+    return <button onClick={() => toast("Queued", "info")}>Raise</button>
+  }
+  render(<ToastProvider><Raise /></ToastProvider>)
+  fireEvent.click(screen.getByRole("button", { name: "Raise" }))
+  const style = document.querySelector('[data-slot="toast"] svg')!.getAttribute("style")!
+  expect(style.replace(/\s/g, "")).toContain("var(--dp-accent,var(--dp-aqua))")
 })
