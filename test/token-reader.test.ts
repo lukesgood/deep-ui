@@ -62,10 +62,104 @@ test("paper is paper under every accent and theme", () => {
   }
 })
 
+/** The names in the first block that starts with `opening`, read from the file for the
+ *  same reason as `paperTokens`. */
+const declaredIn = (opening: string) => {
+  const from = real.indexOf(opening)
+  expect(from, opening).toBeGreaterThan(-1)
+  return [...real.slice(from, real.indexOf("}", from)).matchAll(/^\s*(--[\w-]+)\s*:/gm)].map((m) => m[1])
+}
+
+test("a light page prints in its own colours, but for the ones the shared rule sets", () => {
+  const PAPER: Record<string, string> = {
+    "--background": "#ffffff", "--foreground": "#000000", "--card": "#ffffff", "--card-foreground": "#000000",
+    "--muted-foreground": "#333333", "--border": "#999999", "--input": "#999999",
+    "--dp-stage": "#ffffff", "--dp-stage-raised": "#ffffff",
+  }
+  expect(paperTokens.toSorted()).toEqual(Object.keys(PAPER).toSorted())
+  for (const accent of [undefined, "indigo"] as const) for (const more of [false, true]) {
+    const screen = at({ accent, more }), paper = at({ accent, more, print: true })
+    expect(Object.keys(paper)).toEqual(Object.keys(screen))
+    for (const n of Object.keys(paper)) {
+      if (n in PAPER) expect(hexOf(paper, n), n).toBe(PAPER[n])
+      else expect(paper[n], n).toEqual(screen[n])
+    }
+  }
+})
+
+/** The print block repeats the light theme's values for a dark page, since CSS cannot
+ *  point at another rule's. This is what notices when one of the two moves alone, and
+ *  when a token is added to .dark and forgotten on paper. */
+test("a dark page prints exactly as the light one does", () => {
+  for (const accent of [undefined, "indigo"] as const) {
+    const light = at({ accent, print: true }), dark = at({ dark: true, accent, print: true })
+    expect(Object.keys(dark).toSorted()).toEqual(Object.keys(light).toSorted())
+    for (const n of Object.keys(light)) expect(dark[n], `${n}, ${accent ?? "aqua"}`).toEqual(light[n])
+    // More contrast sets its own dark values, and paper has to come after those too.
+    const more = at({ dark: true, accent, more: true, print: true })
+    for (const n of Object.keys(light)) expect(more[n], `${n}, more`).toEqual(light[n])
+  }
+  // Not a colour the reader can parse, so it is compared as written.
+  const gradients = [...real.matchAll(/--dp-gradient:\s*([^;]+);/g)].map((m) => m[1])
+  expect(gradients).toHaveLength(3)
+  expect(gradients[2]).toBe(gradients[0])
+})
+
+test("a dark page is legible on paper", () => {
+  // The grounds check:contrast holds the light theme to, and for words the fills as well.
+  const grounds = ["--background", "--card", "--muted", "--sidebar"]
+  const fills = ["--popover", "--secondary", "--accent", "--sidebar-accent"]
+  const ink = [
+    "--foreground", "--card-foreground", "--popover-foreground", "--secondary-foreground", "--accent-foreground",
+    "--muted-foreground", "--primary", "--destructive", "--sidebar-foreground", "--sidebar-primary",
+    "--sidebar-accent-foreground", "--dp-good-text", "--dp-warn-text", "--dp-bad-text", "--dp-managed",
+  ]
+  // --border and --input are left out: the shared rule makes both #999999 on every page,
+  // which is 2.85:1 on white, and that is how a light page has always printed.
+  const shapes = [
+    "--ring", "--sidebar-ring", "--dp-accent", "--dp-aqua", "--dp-good", "--dp-warn", "--dp-bad", "--dp-done",
+    "--dp-idle", "--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5",
+  ]
+  for (const accent of [undefined, "indigo"] as const) for (const more of [false, true]) {
+    const t = at({ dark: true, accent, more, print: true })
+    for (const g of [...grounds, ...fills]) for (const n of ink)
+      expect(contrast(t[n], t[g]), `${n} on ${g}`).toBeGreaterThanOrEqual(4.5)
+    for (const g of grounds) for (const n of shapes)
+      expect(contrast(t[n], t[g]), `${n} on ${g}`).toBeGreaterThanOrEqual(3)
+    for (const n of ["--primary", "--sidebar-primary"])
+      expect(contrast(t[`${n}-foreground`], t[n]), n).toBeGreaterThanOrEqual(4.5)
+  }
+})
+
 test("the stage is the same under every accent", () => {
-  for (const dark of [false, true])
-    for (const n of ["--background", "--foreground", "--primary", "--muted-foreground", "--dp-good"])
-      expect(at({ dark, stage: true, accent: "indigo" })[n], n).toEqual(at({ dark, stage: true })[n])
+  const tokens = declaredIn("\n.dp-stage {")
+  // What the accent moves has to be among them, or the stage would inherit it. Popups are
+  // never drawn inside, so their two tokens are left to the page.
+  const moved = declaredIn("\n:root:not(.dark)[data-dp-accent").filter((n) => !n.startsWith("--popover"))
+  expect(tokens).toEqual(expect.arrayContaining(moved))
+  for (const dark of [false, true]) for (const more of [false, true]) for (const print of [false, true]) {
+    const state = { dark, more, print, stage: true }
+    const aqua = at(state), indigo = at({ ...state, accent: "indigo" })
+    for (const n of tokens) {
+      expect(aqua[n], n).toBeDefined()
+      expect(indigo[n], n).toEqual(aqua[n])
+    }
+  }
+})
+
+test("the bar on a chosen row shows on the row's own fill", () => {
+  for (const [name, t] of readThemes())
+    for (const ground of ["--accent", "--card"])
+      expect(contrast(t["--primary"], t[ground]), `${name}, ${ground}`).toBeGreaterThanOrEqual(3)
+})
+
+test("the bottom inset is zero until something is pinned there", () => {
+  // The first of them is the default; the others are the tab bar's, and paper's.
+  const [first, ...rest] = [...real.matchAll(/([^{}]*)\{[^{}]*?--dp-bottom-inset:\s*([^;]+);/g)]
+  expect(first[1].trim().endsWith(":root")).toBe(true)
+  expect(first[2]).toBe("0px")
+  expect(rest.length).toBeGreaterThan(0)
+  for (const [, selector] of rest) expect(selector).toContain('[data-slot="app-tab-bar"]')
 })
 
 test("the stage stands on the ground its page gives it", () => {

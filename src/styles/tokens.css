@@ -428,7 +428,8 @@
    information.
 
    --muted-foreground goes to AAA (7:1), --border to the 3:1 that identifies a
-   control, --input past it. The hue does not change; only the lightness.          */
+   control, --input past it. For the default accent only the lightness changes. Indigo
+   shares the values, so there the hue moves a little as well.                    */
 @media (prefers-contrast: more) {
   :root,
   :root:not(.dark)[data-dp-accent="indigo"] {
@@ -473,6 +474,72 @@
     --input: #999999;
     --dp-stage: #ffffff;
     --dp-stage-raised: #ffffff;
+  }
+
+  /* Every other colour of a dark page was chosen for a dark ground: its fills would print
+     as dark boxes under black words, and its status colours too pale to read. So it takes
+     the light theme's. They are copies, because a rule cannot point at the values of
+     another one; test/token-reader.test.ts compares them, so change both together.
+
+     The accent needs a rule of its own, since its dark one outweighs a bare .dark. */
+  .dark {
+    --popover: #ffffff;
+    --popover-foreground: #0e1c22;
+    --primary: #066c7d;
+    --primary-foreground: #ffffff;
+    --secondary: #f2f6f7;
+    --secondary-foreground: #172930;
+    --muted: #f2f6f7;
+    --accent: #e6eef0;
+    --accent-foreground: #0e1c22;
+    --destructive: #bd183c;
+    --ring: #066c7d;
+    --chart-1: #0995ad;
+    --chart-2: #5f58e4;
+    --chart-3: #d756b7;
+    --chart-4: #539924;
+    --chart-5: #a25200;
+    --sidebar: #e6eef0;
+    --sidebar-foreground: #2a3b42;
+    --sidebar-primary: #066c7d;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #ffffff;
+    --sidebar-accent-foreground: #0e1c22;
+    --sidebar-border: #d7e3e6;
+    --sidebar-ring: #066c7d;
+    --dp-gradient: linear-gradient(120deg, #06b6d4 0%, #3b82f6 55%, #4f46e5 100%);
+    --dp-aqua: #066c7d;
+    --dp-accent: #066c7d;
+    --dp-done: #1579ad;
+    --dp-idle: #74838b;
+    --dp-good: #0f9b6b;
+    --dp-warn: #c17700;
+    --dp-bad: #bd183c;
+    --dp-good-text: #0b704d;
+    --dp-warn-text: #8c5600;
+    --dp-bad-text: #bd183c;
+    --dp-managed: #0d6b85;
+  }
+  .dark[data-dp-accent="indigo"] {
+    --popover: #ffffff;
+    --popover-foreground: #0c1230;
+    --primary: #4f46e5;
+    --primary-foreground: #ffffff;
+    --secondary: #f3f5fb;
+    --secondary-foreground: #1a2145;
+    --muted: #f3f5fb;
+    --accent: #e8ebf8;
+    --accent-foreground: #0c1230;
+    --ring: #4f46e5;
+    --sidebar: #eaedf9;
+    --sidebar-foreground: #2b3358;
+    --sidebar-primary: #4f46e5;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #ffffff;
+    --sidebar-accent-foreground: #0c1230;
+    --sidebar-border: #d7dcee;
+    --sidebar-ring: #4f46e5;
+    --dp-accent: #4f46e5;
   }
 
   /* White grounds are not enough on the stage: its ink was chosen for navy, and on
