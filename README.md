@@ -87,24 +87,45 @@ npm install @base-ui/react class-variance-authority clsx tailwind-merge \
 npm install -D tailwindcss @tailwindcss/postcss
 ```
 
+Tailwind runs as a PostCSS plugin, and installing it does not turn it on. Vite and Next both
+read `postcss.config.mjs` from the root of the app, next to `package.json`:
+
+```js
+export default { plugins: { "@tailwindcss/postcss": {} } }
+```
+
+Skip this if your app runs Tailwind v4 already, as one from `create-next-app` does when you
+ask it for Tailwind. In one that does not, nothing fails without the file: the app builds,
+and shows unstyled text.
+
 Requires **React 19** and **Tailwind CSS v4**. (`shadcn` is a runtime dependency here, not
 just a CLI — `tokens.css` imports its stylesheet.)
 
 ### 2. Copy the source
 
+From the root of a Vite app, with this repo cloned beside it:
+
 ```bash
-cp -r deep-ui/src/components/ui   your-app/components/
-cp -r deep-ui/src/lib/*           your-app/lib/
-cp -r deep-ui/src/hooks/*         your-app/hooks/
-cp    deep-ui/src/styles/tokens.css  your-app/app/
+mkdir -p src/components src/lib src/hooks
+cp -r ../deep-ui/src/components/ui      src/components/
+cp -r ../deep-ui/src/lib/*              src/lib/
+cp -r ../deep-ui/src/hooks/*            src/hooks/
+cp    ../deep-ui/src/styles/tokens.css  src/
 ```
+
+The `mkdir` matters: without the folders the first `cp` empties `ui/` into `components/`,
+and the next two fail.
+
+In Next, `tokens.css` goes next to `globals.css` instead, in `src/app/`. If your app has no
+`src/` folder, drop `src/` from every target.
 
 Adjust to taste — the only hard requirement is that your `@/*` alias points at whatever
 root now contains `components/`, `lib/`, and `hooks/`.
 
 ### 3. Wire the alias
 
-`tsconfig.json` (or `tsconfig.app.json` in a Vite app):
+`create-next-app` has done this for you. In a Vite app, add `paths` to the
+`compilerOptions` in `tsconfig.app.json`:
 
 ```json
 { "compilerOptions": { "paths": { "@/*": ["./src/*"] } } }
@@ -113,24 +134,36 @@ root now contains `components/`, `lib/`, and `hooks/`.
 No `baseUrl`. It is deprecated as of TypeScript 6 and errors outright, and `paths` has
 not needed it for years — it resolves relative to the `tsconfig.json` it is written in.
 
-Your bundler needs the same alias. For Vite:
+Vite needs the same alias, in `vite.config.ts`:
 
 ```ts
-resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } }
+import { fileURLToPath } from "node:url"
+import { defineConfig } from "vite"
+import react from "@vitejs/plugin-react"
+
+export default defineConfig({
+  plugins: [react()],
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+})
 ```
 
 ### 4. Import the tokens
 
-In your entry stylesheet, **after** Tailwind:
+In your entry stylesheet — `src/index.css` in Vite, `globals.css` in Next — **after**
+Tailwind:
 
 ```css
 @import "tailwindcss";
 @import "./tokens.css";
 ```
 
+In a new app, replace what the scaffold put there. Its rules are in no layer, so they win
+over every Tailwind class.
+
 ### 5. Mount the providers
 
-`Tooltip`, `Toast`, and `Confirm` each need a provider above them:
+`Tooltip`, `Toast`, and `Confirm` each need a provider above them. In Vite that is around
+`<App />` in `src/main.tsx`, in Next around `{children}` in the root layout:
 
 ```tsx
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -164,7 +197,8 @@ two together. See [Accents](#accents).
 family, and `--chart-1` … `--chart-5`. Use them through Tailwind utilities as usual:
 `bg-background`, `text-muted-foreground`, `border-border`.
 
-The accent is aqua — `#066c7d` light, `#22c3d6` dark. `--radius` is `0.7rem`, and the
+The accent is aqua by default — `#066c7d` light, `#22c3d6` dark — and
+[Accents](#accents) has the other one. `--radius` is `0.7rem`, and the
 `--radius-sm…4xl` scale is derived from it, so changing that one value rescales everything.
 
 Type comes from Tailwind's scale plus one step: **`text-2xs`** (11px), because dense UI —
@@ -339,10 +373,11 @@ Two more environments the reader can be in, both of which the tokens answer.
 **`prefers-contrast: more`** is somebody telling their OS they want more separation. It
 costs nothing to honour, so it is honoured — but only where it buys something. Three
 tokens move and the rest stay: `--muted-foreground` goes to AAA (7:1), `--border` to the
-3:1 that identifies a control, `--input` past it. Hue and saturation do not change; only
-lightness. On the stage only the borders move, since the rest is already past those targets.
-Raising *everything* would flatten the difference between a heading and a hint,
-and that difference is information too.
+3:1 that identifies a control, `--input` past it. Under aqua only their lightness changes.
+Indigo takes the same three values, so there they lose their lean toward indigo as well. On
+the stage only the borders move, since the rest is already past those targets. Raising
+*everything* would flatten the difference between a heading and a hint, and that difference
+is information too.
 
 These are measured, not asserted — `check:contrast` merges the override onto each theme
 the way the browser does and runs the full suite again, which doubles the pair count.
@@ -354,6 +389,8 @@ and the light theme spends toner on a near-white background. So:
 
 - the palette flips to black on white, in both themes and under both accents, and the stage
   prints as dark ink on white
+- a dark page takes the light theme's fills, status colours and chart ramp, so it prints as
+  the light one does
 - sidebar, app rail, tab bar, toasts and every overlay are `display: none` — a dialog on
   paper is a screenshot of a moment, not a document
 - scrolling containers (`table-container`, the scroll-area viewport, the conversation log)
@@ -901,7 +938,7 @@ npm run check        # everything below, which is exactly what CI runs
 ```bash
 npm run typecheck       # the template and the tests
 npm run lint            # jsx-a11y and react-hooks; not a style tool
-npm test                # 366 tests — every component mounts, plus the behaviour above
+npm test                # 381 tests — every component mounts, plus the behaviour above
 npm run verify:tests    # breaks the code on purpose; the tests have to notice
 npm run check:tokens    # no literal colours, no raw z-index, no untranslatable labels
 npm run check:portable  # src/ imports nothing a copy would not have

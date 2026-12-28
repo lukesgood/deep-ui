@@ -226,7 +226,7 @@ function Swatches({ tokens }: { tokens: TokenList }) {
             style={{ background: `var(${name})` }}
           />
           <span className="min-w-0">
-            <code className="block truncate font-mono text-[11px]">{name}</code>
+            <code className="block wrap-break-word font-mono text-[11px]">{name}</code>
             <span className="dp-num block truncate text-[11px] text-muted-foreground">
               {values[name] || "—"}
             </span>
@@ -1419,7 +1419,7 @@ function StageSection() {
     <div className="space-y-4">
       <Panel
         title="The same parts on two grounds"
-        note="Inside .dp-stage every token takes a value that works on navy, so nothing here was told where it stands. The stage looks the same under both accents. The select opens in the page's own colours: popups render into the body, outside the stage."
+        note="Inside .dp-stage the tokens these parts read take values that work on navy, so nothing here was told where it stands. The chart ramp and --dp-aqua stay as they are. The stage looks the same under both accents. The select opens in the page's own colours: popups render into the body, outside the stage."
       >
         <div className="grid gap-4 lg:grid-cols-2">
           {GROUNDS.map((ground) => (
@@ -1543,7 +1543,7 @@ function StageSection() {
 
       <Panel
         title="AppFrame"
-        note="Navy around a work area, for up to eight or so sections. The menu is a rail from 768px and a bar at the bottom below that, so this is drawn in small windows of its own. Real items are links: give them an href, or your router's link through render."
+        note="Navy around a work area, for up to eight or so sections. The menu is a rail from 768px and a bar at the bottom below that, so this is drawn in small windows of its own. <Screens> in the code is only that window, and not part of the template. Real items are links: give them an href, or your router's link through render."
       >
         <Screens title="AppFrame example">
           <AppFrame>

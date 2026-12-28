@@ -19,8 +19,8 @@ and everything else since 0.1.0. The accent and the stage are opt-in: an app tha
 neither changes only where another entry below says so, the chart colours above all.
 
 **In your copy:** the accent and the stage need `styles/tokens.css`, `lib/toast.tsx`,
-`lib/strings.tsx` and `components/ui/sidebar.tsx` again. Take the tokens first: the toast
-and the sidebar read them. `components/ui/combobox.tsx` has a layout fix, and
+`lib/strings.tsx` and `components/ui/sidebar.tsx` again. Take the tokens first: the sidebar's
+stage is drawn from them. `components/ui/combobox.tsx` has a layout fix, and
 `components/ui/select.tsx` now says in a comment what `items` is for. The new component
 files are optional, one by one. Other files changed since 0.1.0 too, most of them for
 translation and RTL, and the entries below name what each change needs;
@@ -28,6 +28,10 @@ translation and RTL, and the entries below name what each change needs;
 
 ### Fixed
 
+- **The README's install steps gave an unstyled app.** They installed Tailwind's PostCSS
+  plugin and never said to turn it on, and the `cp` commands counted on folders a new app
+  does not have.
+  **In your copy:** nothing, if your app has its styles.
 - `check:tokens` keyed its allowlists (`allowed`, `allowedIn`) with forward slashes,
   but `relative(ROOT, file)` returns backslash paths on Windows — so every
   documented exception (the select popup's `z-10`, the whole `templates/` tree)
@@ -138,14 +142,13 @@ translation and RTL, and the entries below name what each change needs;
   **In your copy:** nothing; the checkers never leave this repo.
 - **An `info` toast takes its icon colour from `--dp-accent`** instead of `--dp-aqua`, so
   it follows the accent. The colour is the same under the default one.
-  **In your copy:** re-copy `lib/toast.tsx` together with `tokens.css`; without the new
-  token the icon loses its colour.
+  **In your copy:** re-copy `lib/toast.tsx`. With an older `tokens.css` the icon stays aqua.
 - **Toasts stand clear of a tab bar.** Their distance from the bottom edge adds
   `--dp-bottom-inset`, a new token that is zero until an `AppTabBar` is on the page of a
   narrow screen. Without one they do not move.
-  **In your copy:** re-copy `lib/toast.tsx` together with `styles/tokens.css`; without the
-  token the whole offset is invalid and the toasts lose their place. If you edited your
-  `tokens.css`, take the "Bottom inset" block and, in the print block, the rule that sets
+  **In your copy:** re-copy `lib/toast.tsx` and `styles/tokens.css`. With an older
+  `tokens.css` the toasts show where they always did, over a tab bar if there is one. If you
+  edited yours, take the "Bottom inset" block and, in the print block, the rule that sets
   the inset back to zero and the two selectors that hide the app frame's menus.
 - `leading-none` on labels and titles became `leading-tight`. A line-height of exactly
   1 leaves no room for the marks Thai, Vietnamese and Devanagari put above and below
@@ -159,7 +162,7 @@ translation and RTL, and the entries below name what each change needs;
 
 - **`templates/overview.tsx`** — the first screen of an app: an `AppFrame` with its rail and
   tab bar, one figure and a `SegmentBar` on the stage, and a search over the items below.
-  Everything on it is counted from one array.
+  Everything on it is counted from one array, which you pass as `items`.
   **In your copy:** new file; take it or leave it. Of the new parts it needs
   `app-frame`, `stage` and `segment-bar`.
 - **`templates/list-detail.tsx`** — a list of requests beside the open one, with a long menu
@@ -185,7 +188,8 @@ translation and RTL, and the entries below name what each change needs;
   navy around a work area, with the menu as a rail on wide screens and a bottom bar on
   narrow ones. Past eight or so sections, use `<Sidebar tone="stage">` instead.
   **In your copy:** new file; take it or leave it. It needs the new `styles/tokens.css`,
-  for the stage and for the room it leaves above the bottom bar.
+  for the stage and for the room it leaves above the bottom bar, and the new `lib/toast.tsx`
+  if the app shows toasts, or they cover that bar.
 - **`components/ui/stage.tsx`** — the head of a page on the stage: a title with its
   actions, and under them one large figure beside a sentence or a `SegmentBar`.
   **In your copy:** new file; take it or leave it. It needs the new `styles/tokens.css`.
@@ -314,7 +318,7 @@ translation and RTL, and the entries below name what each change needs;
 
 - **`@media (prefers-contrast: more)`** in `tokens.css`. Three tokens move and the rest
   stay: `--muted-foreground` to AAA (7:1), `--border` to the 3:1 that identifies a
-  control, `--input` past it. Hue and saturation are unchanged; only lightness. Raising
+  control, `--input` past it. Under the default accent only their lightness changes. Raising
   everything would flatten the difference between a heading and a hint, which is itself
   information.
   **In your copy:** re-copy `styles/tokens.css`. Nothing changes unless the reader has
@@ -324,10 +328,13 @@ translation and RTL, and the entries below name what each change needs;
   prints only the columns that were in view, and the light theme spends toner on a
   near-white background. Now the palette flips to black on white in both themes,
   overlays and chrome are excluded, scrolling containers print whole, shadows drop, and
-  rows, cards and headings do not break across a page.
+  rows, cards and headings do not break across a page. A dark page takes the light theme's
+  value for every other colour, or its fills would print as dark boxes under black words and
+  its status words too pale to read.
   **In your copy:** re-copy `styles/tokens.css` and `lib/toast.tsx` (the toast viewport
   and each toast gained a `data-slot`, which is what the print block hides them by). If
-  your app has its own chrome to keep off the page, add it to the exclusion list.
+  your app has its own chrome to keep off the page, add it to the exclusion list. If you
+  changed the light theme's colours, change them in the print block's two `.dark` rules too.
 - **`scripts/check-selectors.mjs`** (`npm run check:selectors`) — a rule naming a
   `data-slot` no component emits never matches and never errors. That is how the print
   block above first shipped hiding a `[data-slot="toast"]` that did not exist: the only
