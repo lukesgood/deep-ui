@@ -57,7 +57,8 @@ const TEXT = [
  *  `--input` is in here because a field's edge is what identifies the field: WCAG
  *  1.4.11 covers it, where a decorative rule between sections is not covered. */
 const SOLID = [
-  "--dp-good", "--dp-warn", "--dp-bad", "--dp-aqua", "--ring", "--input",
+  "--dp-good", "--dp-warn", "--dp-bad", "--dp-done", "--dp-idle",
+  "--dp-aqua", "--dp-accent", "--ring", "--input",
   "--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5",
 ]
 
@@ -83,8 +84,9 @@ const EXCLUDED = {
 
 /* ── run ──────────────────────────────────────────────────────────────────── */
 
-/** Four palettes, not two: `prefers-contrast: more` is a palette too. See
- *  `readThemes` for how a conditional palette is merged onto its base. */
+/** Not just light and dark: `prefers-contrast: more` is a palette too, and so is
+ *  each of those under an accent. See `readThemes` for how a conditional palette
+ *  is merged onto its base. */
 const themes = readThemes()
 
 let checks = 0

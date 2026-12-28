@@ -129,6 +129,8 @@ describe("reading the ramp out of tokens.css", () => {
     const themes = readThemes()
     expect(themes.map(([name]) => name)).toEqual([
       "light", "dark", "light, prefers-contrast: more", "dark, prefers-contrast: more",
+      "light, indigo", "dark, indigo",
+      "light, indigo, prefers-contrast: more", "dark, indigo, prefers-contrast: more",
     ])
     for (const [, T] of themes) {
       for (let i = 1; i <= 5; i++) {

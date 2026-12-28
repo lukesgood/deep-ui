@@ -28,7 +28,7 @@ const TOAST_DURATION = 4000
 const TONE: Record<ToastType, { icon: typeof Info; color: string }> = {
   success: { icon: CheckCircle, color: "var(--dp-good)" },
   error: { icon: AlertCircle, color: "var(--dp-bad)" },
-  info: { icon: Info, color: "var(--dp-aqua)" },
+  info: { icon: Info, color: "var(--dp-accent)" },
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {

@@ -1,9 +1,11 @@
 // @vitest-environment node
 // Same reason as palette.test.ts: a file read and string work, no DOM, and happy-dom's
 // own URL cannot resolve the file: URL the reader locates tokens.css with.
+import { readFileSync } from "node:fs"
+
 import { describe, expect, test } from "vitest"
 
-import { hex, readThemes, resolveTokens } from "../scripts/lib/tokens.mjs"
+import { hex, readThemes, resolveTokens, TOKENS } from "../scripts/lib/tokens.mjs"
 
 /** The reader behind `check:contrast` and `check:palette`. When it disagrees with the
  *  browser about which declaration wins, both checks measure a palette nobody sees and
@@ -13,13 +15,46 @@ type Tokens = ReturnType<typeof resolveTokens>
 
 const hexOf = (t: Tokens, name: string) => hex(t[name])
 
-test("reading the real stylesheet gives the four palettes it always gave", () => {
+const real = readFileSync(TOKENS, "utf8")
+const at = (state: Parameters<typeof resolveTokens>[1]) => resolveTokens(real, state)
+
+test("reading the real stylesheet gives the four palettes it always gave, then each under indigo", () => {
   expect(readThemes().map(([n]) => n)).toEqual([
     "light", "dark", "light, prefers-contrast: more", "dark, prefers-contrast: more",
+    "light, indigo", "dark, indigo",
+    "light, indigo, prefers-contrast: more", "dark, indigo, prefers-contrast: more",
   ])
   const [[, light], [, dark]] = readThemes()
   expect(hexOf(light, "--primary")).toBe("#066c7d")
   expect(hexOf(dark, "--primary")).toBe("#22c3d6")
+})
+
+test("indigo keeps its hands off everything dark leaves alone", () => {
+  const dark = at({ dark: true }), both = at({ dark: true, accent: "indigo" })
+  for (const n of ["--muted-foreground", "--border", "--input", "--sidebar-border"])
+    expect(both[n], n).toEqual(dark[n])
+  expect(hex(both["--primary"])).toBe("#929bff")
+  expect(hex(both["--background"])).toBe("#0a0f20")
+})
+
+test("prefers-contrast still wins under an accent", () => {
+  for (const dark of [false, true])
+    for (const n of ["--muted-foreground", "--border", "--input", "--sidebar-border"])
+      expect(at({ dark, accent: "indigo", more: true })[n], n).toEqual(at({ dark, more: true })[n])
+})
+
+test("paper is paper under every accent and theme", () => {
+  for (const dark of [false, true]) {
+    const t = at({ dark, accent: "indigo", print: true })
+    expect(hex(t["--background"])).toBe("#ffffff")
+    expect(hex(t["--foreground"])).toBe("#000000")
+    expect(hex(t["--card-foreground"])).toBe("#000000")
+  }
+})
+
+test("the accent token moves and --dp-aqua does not", () => {
+  expect(hex(at({ accent: "indigo" })["--dp-accent"])).toBe("#4f46e5")
+  expect(hex(at({ accent: "indigo" })["--dp-aqua"])).toBe("#066c7d")
 })
 
 test("a light accent without :not(.dark) leaks into dark", () => {

@@ -2,7 +2,8 @@
    Deep — theme tokens
    ──────────────────────────────────────────────────────────────────────────
    Layered depth, one aqua current. Neutrals are slate hue-biased toward the
-   aqua accent (chosen, not defaulted).
+   aqua accent (chosen, not defaulted). An app may swap that accent for indigo
+   with <html data-dp-accent="indigo">; without the attribute nothing changes.
 
    The `dp` in --dp-* and .dp-* is the system's name. Rename it if you like;
    it is a prefix, not an API.
@@ -202,6 +203,12 @@
                      the solid step already clears 4.5:1, so the two coincide. */
   --dp-gradient: linear-gradient(120deg, #06b6d4 0%, #3b82f6 55%, #4f46e5 100%);
   --dp-aqua: #066c7d;
+  /* Whichever accent is in force. --dp-aqua names a colour and stays that colour
+     under every accent, so anything that means "the accent" reads this instead. */
+  --dp-accent: #066c7d;
+  /* Finished, and not started. Shapes only, so there is no text step. */
+  --dp-done: #1579ad;
+  --dp-idle: #74838b;
   --dp-good: #0f9b6b;
   --dp-warn: #c17700;
   --dp-bad: #bd183c;
@@ -251,6 +258,9 @@
   --sidebar-ring: #22c3d6;
   --dp-gradient: linear-gradient(120deg, #22d3ee 0%, #60a5fa 55%, #818cf8 100%);
   --dp-aqua: #22c3d6;
+  --dp-accent: #22c3d6;
+  --dp-done: #5aaeea;
+  --dp-idle: #71809a;
   --dp-good: #2dd4a7;
   --dp-warn: #fbbf24;
   --dp-bad: #fb7185;
@@ -264,6 +274,68 @@
   --dp-hairline: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.12), transparent);
 }
 
+/* ── Indigo, if the app asked for it ─────────────────────────────────────────
+   <html data-dp-accent="indigo">, with or without .dark — both on <html>, since
+   one compound selector has to match them together. Only the tokens that differ
+   from the base theme are declared; status colours, the chart ramp and
+   --dp-gradient are shared by both accents.
+
+   The light set says :not(.dark) because an attribute and a class weigh the same.
+   Without it, every token the light set declares and the dark set leaves alone
+   (--muted-foreground, --border, --input, --sidebar-border) would leak its light
+   value into dark mode.
+
+   These selectors outweigh a bare :root or .dark, so the contrast and print
+   blocks below have to name them too, or they lose to this one.               */
+:root:not(.dark)[data-dp-accent="indigo"] {
+  --background: #f1f3fb;
+  --foreground: #0c1230;
+  --card-foreground: #0c1230;
+  --popover-foreground: #0c1230;
+  --primary: #4f46e5;
+  --secondary: #f3f5fb;
+  --secondary-foreground: #1a2145;
+  --muted: #f3f5fb;
+  --muted-foreground: #535c7c;
+  --accent: #e8ebf8;
+  --accent-foreground: #0c1230;
+  --border: #dce0f0;
+  --input: #7a86b3;
+  --ring: #4f46e5;
+  --sidebar: #eaedf9;
+  --sidebar-foreground: #2b3358;
+  --sidebar-primary: #4f46e5;
+  --sidebar-accent-foreground: #0c1230;
+  --sidebar-border: #d7dcee;
+  --sidebar-ring: #4f46e5;
+  --dp-accent: #4f46e5;
+}
+
+.dark[data-dp-accent="indigo"] {
+  --background: #0a0f20;
+  --foreground: #e9ecf8;
+  --card: #11172c;
+  --card-foreground: #e9ecf8;
+  --popover: #11172c;
+  --popover-foreground: #e9ecf8;
+  --primary: #929bff;
+  --primary-foreground: #0a0f2a;
+  --secondary: #171e38;
+  --secondary-foreground: #e9ecf8;
+  --muted: #171e38;
+  --accent: #1b2342;
+  --accent-foreground: #e9ecf8;
+  --ring: #929bff;
+  --sidebar: #0d1326;
+  --sidebar-foreground: #bcc4e0;
+  --sidebar-primary: #929bff;
+  --sidebar-primary-foreground: #0a0f2a;
+  --sidebar-accent: #171e38;
+  --sidebar-accent-foreground: #e9ecf8;
+  --sidebar-ring: #929bff;
+  --dp-accent: #929bff;
+}
+
 /* ── More contrast, if the reader asked their OS for it ──────────────────────
    `prefers-contrast: more` is a request, and it costs nothing to honour: only the
    three tokens that sit lowest move, and only far enough. Body text and the accent
@@ -274,13 +346,15 @@
    --muted-foreground goes to AAA (7:1), --border to the 3:1 that identifies a
    control, --input past it. The hue does not change; only the lightness.          */
 @media (prefers-contrast: more) {
-  :root {
+  :root,
+  :root:not(.dark)[data-dp-accent="indigo"] {
     --muted-foreground: #415158;
     --border: #618f9c;
     --input: #4e717a;
     --sidebar-border: #618f9c;
   }
-  .dark {
+  .dark,
+  .dark[data-dp-accent="indigo"] {
     --muted-foreground: #9aaeb5;
     --border: rgb(255 255 255 / 0.335);
     --input: rgb(255 255 255 / 0.465);
@@ -298,7 +372,9 @@
    moment, not a document.                                                        */
 @media print {
   :root,
-  .dark {
+  .dark,
+  :root:not(.dark)[data-dp-accent="indigo"],
+  .dark[data-dp-accent="indigo"] {
     --background: #ffffff;
     --foreground: #000000;
     --card: #ffffff;

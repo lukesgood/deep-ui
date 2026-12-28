@@ -68,7 +68,7 @@ export const hex = (c) =>
 
 /** Names that must hold a colour, so an unreadable value is worth reporting. */
 const COLOR_NAME =
-  /^--(dp-)?(background|foreground|card|popover|primary|secondary|muted|accent|destructive|border|input|ring|sidebar|chart|good|warn|bad|managed|aqua)/
+  /^--(dp-)?(background|foreground|card|popover|primary|secondary|muted|accent|destructive|border|input|ring|sidebar|chart|good|warn|bad|managed|aqua|done|idle|stage)/
 
 /** Comments out, strings kept: this file's prose is full of braces and apostrophes,
  *  and a string may hold what looks like a comment. */
@@ -340,7 +340,8 @@ export function resolveTokens(css, state = {}) {
 }
 
 /** Every palette a reader can actually be shown, as `[name, tokens]` pairs: light,
- *  dark, and each one again under `prefers-contrast: more`.
+ *  dark, and each one again under `prefers-contrast: more` — then all of those once
+ *  more under the indigo accent.
  *
  *  A conditional palette inherits everything it does not restate, so it is measured
  *  as the base with the overrides applied — the same thing the browser computes.
@@ -359,16 +360,21 @@ export function readThemes(css = readFileSync(TOKENS, "utf8")) {
     if (!found) throw new Error(`${selector} block not found in tokens.css`)
   }
 
-  /** @type {[string, ReturnType<typeof resolveTokens>][]} */
-  const themes = [
-    ["light", resolveTokens(css)],
-    ["dark", resolveTokens(css, { dark: true })],
-  ]
-  if (rules.some((r) => r.media.includes("more"))) {
-    themes.push(
-      ["light, prefers-contrast: more", resolveTokens(css, { more: true })],
-      ["dark, prefers-contrast: more", resolveTokens(css, { dark: true, more: true })]
+  const hasMore = rules.some((r) => r.media.includes("more"))
+  const hasIndigo = rules.some((r) =>
+    r.selectors.some((s) => s.includes('[data-dp-accent="indigo"]'))
+  )
+
+  /** @type {(accent?: "indigo") => [string, ReturnType<typeof resolveTokens>][]} */
+  const palettes = (accent) =>
+    (hasMore ? [false, true] : [false]).flatMap((more) =>
+      [false, true].map((dark) => {
+        const name = [dark ? "dark" : "light", accent, more && "prefers-contrast: more"]
+        return /** @type {[string, ReturnType<typeof resolveTokens>]} */ ([
+          name.filter(Boolean).join(", "),
+          resolveTokens(css, { dark, accent, more }),
+        ])
+      })
     )
-  }
-  return themes
+  return [...palettes(), ...(hasIndigo ? palettes("indigo") : [])]
 }
