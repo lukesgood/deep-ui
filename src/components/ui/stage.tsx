@@ -21,7 +21,9 @@ function Stage({ className, render, ...props }: useRender.ComponentProps<"header
           // The figure and the summary start a new line. A flex row cannot be told to
           // break, so an empty full-width item sits between the two rows. Narrow screens
           // do without it: there the figure and the summary are full width themselves.
-          "md:before:order-1 md:before:w-full md:has-data-[slot=stage-figure]:before:content-[''] md:has-data-[slot=stage-summary]:before:content-['']",
+          // It is `display` that depends on them, because any `before:` class already
+          // sets `content`, and a break with nothing after it still costs a row gap.
+          "md:before:order-1 md:before:hidden md:before:w-full md:has-data-[slot=stage-figure]:before:block md:has-data-[slot=stage-summary]:before:block",
           className
         ),
       },
