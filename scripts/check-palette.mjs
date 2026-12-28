@@ -5,8 +5,8 @@
  * The README says `--chart-1` … `--chart-5` are spaced apart in hue. That is true and
  * not enough: distance in hue says nothing about what a protan or deutan reader sees,
  * and green beside orange — slots 4 and 5 — is the textbook deutan confusion. So this
- * measures the colours as they are seen rather than as they are written, in every
- * palette check-contrast measures:
+ * measures the colours as they are seen rather than as they are written, in every page
+ * palette check-contrast measures (not inside a `.dp-stage`, which holds no charts):
  *
  *   - neighbouring series under protan, deutan and tritan simulation
  *     (Machado et al. 2009, severity 1)            ΔE >= 8 pass, 6–8 warn, < 6 fail

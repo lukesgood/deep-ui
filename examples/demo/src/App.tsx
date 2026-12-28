@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import {
   ArrowLeft, Blocks, ClipboardList, Database, Layers, LayoutTemplate, MessageSquare,
-  Moon, Palette, Radio, Sun, Table2, Type,
+  Moon, Palette, PanelTop, Radio, Sun, SwatchBook, Table2, Type,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -24,6 +24,7 @@ import { TEMPLATES, useTemplateRoute } from "./Templates"
 
 const ICONS = {
   Palette, Type, Layers, Blocks, Table2, Radio, Database, ClipboardList, MessageSquare,
+  PanelTop,
 } as const
 
 /** The template ships no theme switcher on purpose — dark mode is just a `.dark`
@@ -38,8 +39,43 @@ function useTheme() {
   return [dark, () => setDark((d) => !d)] as const
 }
 
+/** The accent is an attribute on `<html>`, where `.dark` is too. Without it, aqua. */
+function useAccent() {
+  const [indigo, setIndigo] = useState(false)
+  useEffect(() => {
+    if (indigo) document.documentElement.dataset.dpAccent = "indigo"
+    else delete document.documentElement.dataset.dpAccent
+  }, [indigo])
+  return [indigo, () => setIndigo((i) => !i)] as const
+}
+
+/** The two switches at the end of both headers. */
+function Appearance({ dark, onThemeToggle, indigo, onAccentToggle }: {
+  dark: boolean
+  onThemeToggle: () => void
+  indigo: boolean
+  onAccentToggle: () => void
+}) {
+  return (
+    <div className="ml-auto flex items-center gap-1">
+      <Button variant="ghost" size="icon-sm" onClick={onAccentToggle}
+        aria-label={indigo ? "Switch to aqua accent" : "Switch to indigo accent"}>
+        <SwatchBook />
+      </Button>
+      <Button variant="ghost" size="icon-sm" onClick={onThemeToggle}
+        aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}>
+        {dark ? <Sun /> : <Moon />}
+      </Button>
+    </div>
+  )
+}
+
 export default function App() {
   const [dark, toggleTheme] = useTheme()
+  const [indigo, toggleAccent] = useAccent()
+  const appearance = (
+    <Appearance dark={dark} onThemeToggle={toggleTheme} indigo={indigo} onAccentToggle={toggleAccent} />
+  )
   const [active, setActive] = useState<string>(SECTIONS[0].id)
   const template = useTemplateRoute()
 
@@ -69,22 +105,17 @@ export default function App() {
         <ConfirmProvider>
           <TooltipProvider>
             <div className="flex min-h-svh flex-col">
-              <div className="flex h-10 shrink-0 items-center gap-3 border-b bg-background px-3">
+              {/* A template takes the screen to be its own, so on a wide one its menu
+                  starts at the very top and would lie over the way back. The bar stays
+                  put there, and the menus below start under it. */}
+              <div className="flex h-10 shrink-0 items-center gap-3 border-b bg-background px-3 md:sticky md:top-0 md:z-[var(--dp-z-sticky)]">
                 <Button variant="ghost" size="sm" render={<a href="#templates" />}>
                   <ArrowLeft /> Gallery
                 </Button>
                 <span className="text-sm text-muted-foreground">{template.title}</span>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={toggleTheme}
-                  className="ml-auto"
-                  aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
-                >
-                  {dark ? <Sun /> : <Moon />}
-                </Button>
+                {appearance}
               </div>
-              <div className="min-h-0 flex-1">
+              <div className="min-h-0 flex-1 [&_[data-slot=app-rail]]:top-10 [&_[data-slot=app-rail]]:h-[calc(100svh-2.5rem)] [&_[data-slot=sidebar-container]]:top-10 [&_[data-slot=sidebar-container]]:h-auto">
                 <template.render />
               </div>
             </div>
@@ -192,12 +223,7 @@ export default function App() {
                     </BreadcrumbItem>
                   </BreadcrumbList>
                 </Breadcrumb>
-                <div className="ml-auto">
-                  <Button variant="ghost" size="icon-sm" onClick={toggleTheme}
-                    aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}>
-                    {dark ? <Sun /> : <Moon />}
-                  </Button>
-                </div>
+                {appearance}
               </header>
 
               <div className="mx-auto w-full max-w-5xl flex-1 space-y-14 px-5 py-10">
@@ -210,8 +236,8 @@ export default function App() {
                     <code className="mx-1 rounded bg-muted px-1 py-px font-mono text-[0.85em]">
                       ../../src
                     </code>
-                    with no copies. Toggle the theme in the top right — nothing on this
-                    page hardcodes a colour, so the whole gallery follows.
+                    with no copies. Toggle the theme and the accent in the top right — nothing
+                    on this page hardcodes a colour, so the whole gallery follows.
                   </p>
                 </div>
                 {SECTIONS.map((s) => (

@@ -10,8 +10,28 @@ your own copy, not just what moved in this repo.
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.2.0] — 2026-12-28
+
+A second accent, a navy stage for navigation and headings, five components, two templates,
+and everything else since 0.1.0. The accent and the stage are opt-in: an app that uses
+neither changes only where another entry below says so, the chart colours above all.
+
+**In your copy:** the accent and the stage need `styles/tokens.css`, `lib/toast.tsx`,
+`lib/strings.tsx` and `components/ui/sidebar.tsx` again. Take the tokens first: the sidebar's
+stage is drawn from them. `components/ui/combobox.tsx` has a layout fix, and
+`components/ui/select.tsx` now says in a comment what `items` is for. The new component
+files are optional, one by one. Other files changed since 0.1.0 too, most of them for
+translation and RTL, and the entries below name what each change needs;
+`git diff v0.1.0 v0.2.0 -- src` shows all of it.
+
 ### Fixed
 
+- **The README's install steps gave an unstyled app.** They installed Tailwind's PostCSS
+  plugin and never said to turn it on, and the `cp` commands counted on folders a new app
+  does not have.
+  **In your copy:** nothing, if your app has its styles.
 - `check:tokens` keyed its allowlists (`allowed`, `allowedIn`) with forward slashes,
   but `relative(ROOT, file)` returns backslash paths on Windows — so every
   documented exception (the select popup's `z-10`, the whole `templates/` tree)
@@ -113,6 +133,23 @@ your own copy, not just what moved in this repo.
   it, so the print block's `.dark { --background: #ffffff }` folded into the dark theme
   and measured the whole dark palette against paper; block boundaries are brace-counted
   now rather than "the next `}` at the start of a line".
+- **`check:contrast` measures eight palettes and the stage.** The four palettes are
+  measured again under the indigo accent, and the inside of `.dp-stage` is four more:
+  light and dark, at each contrast. 464 pairs became 1248. `check:palette` measures the
+  ramp on the indigo grounds too. The parser follows the cascade now — selector lists,
+  specificity, source order, `var()` — and throws on a colour set somewhere it cannot
+  follow.
+  **In your copy:** nothing; the checkers never leave this repo.
+- **An `info` toast takes its icon colour from `--dp-accent`** instead of `--dp-aqua`, so
+  it follows the accent. The colour is the same under the default one.
+  **In your copy:** re-copy `lib/toast.tsx`. With an older `tokens.css` the icon stays aqua.
+- **Toasts stand clear of a tab bar.** Their distance from the bottom edge adds
+  `--dp-bottom-inset`, a new token that is zero until an `AppTabBar` is on the page of a
+  narrow screen. Without one they do not move.
+  **In your copy:** re-copy `lib/toast.tsx` and `styles/tokens.css`. With an older
+  `tokens.css` the toasts show where they always did, over a tab bar if there is one. If you
+  edited yours, take the "Bottom inset" block and, in the print block, the rule that sets
+  the inset back to zero and the two selectors that hide the app frame's menus.
 - `leading-none` on labels and titles became `leading-tight`. A line-height of exactly
   1 leaves no room for the marks Thai, Vietnamese and Devanagari put above and below
   the line, and clips them.
@@ -122,6 +159,72 @@ your own copy, not just what moved in this repo.
   `max-w-(--available-width)` so it fits a narrow viewport.
 
 ### Added
+
+- **`templates/overview.tsx`** — the first screen of an app: an `AppFrame` with its rail and
+  tab bar, one figure and a `SegmentBar` on the stage, and a search over the items below.
+  Everything on it is counted from one array, which you pass as `items`.
+  **In your copy:** new file; take it or leave it. Of the new parts it needs
+  `app-frame`, `stage` and `segment-bar`.
+- **`templates/list-detail.tsx`** — a list of requests beside the open one, with a long menu
+  in `<Sidebar tone="stage">`. It asks before an unsaved note is lost.
+  **In your copy:** new file; take it or leave it. Of the new parts it needs
+  `app-frame`, `stage`, `list-detail` and the new `sidebar`, and `ConfirmProvider` above it.
+- **The gallery has a Stage section and an accent switch.** The section puts the same
+  buttons, badges, fields and tabs on a card and on the stage, and shows the five new
+  components. `AppFrame` is drawn in small windows of its own, so its tab bar is a real one
+  and stays out of the page around it. The switch sits beside the theme switch, here and
+  above every template.
+  **In your copy:** nothing to do; the demo is not part of what you copy.
+- **`components/ui/list-detail.tsx`** — a list beside the detail of one of its items, and
+  on a narrow screen the one in place of the other, with a way back. The app holds the
+  selection, so it can refuse a change while a draft is unsaved. Items are buttons, or
+  links through `render`, in which case the address decides. On a narrow screen focus
+  goes to the detail when it opens and to the chosen item on the way back; on a wide one
+  it stays put. Going back on a narrow screen unmounts the detail: keeping an unsaved
+  draft is the app's part.
+  **In your copy:** new file; take it or leave it. It needs `button`,
+  `hooks/use-mobile.ts` and the new `lib/strings.tsx`.
+- **`components/ui/app-frame.tsx`** — the shell of an app with a handful of sections:
+  navy around a work area, with the menu as a rail on wide screens and a bottom bar on
+  narrow ones. Past eight or so sections, use `<Sidebar tone="stage">` instead.
+  **In your copy:** new file; take it or leave it. It needs the new `styles/tokens.css`,
+  for the stage and for the room it leaves above the bottom bar, and the new `lib/toast.tsx`
+  if the app shows toasts, or they cover that bar.
+- **`components/ui/stage.tsx`** — the head of a page on the stage: a title with its
+  actions, and under them one large figure beside a sentence or a `SegmentBar`.
+  **In your copy:** new file; take it or leave it. It needs the new `styles/tokens.css`.
+- **`components/ui/segment-bar.tsx`** — how many things are in each state, as blocks with
+  a legend that says the same in words, so that the colours are never the only carrier.
+  **In your copy:** new file; take it or leave it. It needs the new `styles/tokens.css`
+  and `lib/strings.tsx`.
+- **`components/ui/stat.tsx`** — one number with its name, for use inside a `dl`.
+  **In your copy:** new file; take it or leave it.
+- **Two strings in `lib/strings.tsx`**: `listDetail.back` ("Back to the list") and
+  `segmentBar.empty` ("Nothing yet").
+  **In your copy:** re-copy `lib/strings.tsx`, or add the two keys to yours, and to your
+  translations if you have any.
+- **The stage** — `.dp-stage`, a navy ground for navigation and page headings. Inside it
+  the existing tokens take values that work on navy, so a `Button`, a `Badge` or an
+  `Input` stands on it unchanged. It is the same under every accent, raises its borders
+  under `prefers-contrast: more`, and prints as dark ink on white. Keep charts and white
+  work areas out of it. Nothing changes on a screen that does not use the class.
+  **In your copy:** re-copy `styles/tokens.css`. If you edited yours, take `--dp-stage`
+  and `--dp-stage-raised` in `:root`, `.dark` and the print block, and every `.dp-stage`
+  rule. The base rule has to stay above the contrast and print blocks: they tie on
+  specificity, so the later one wins.
+- **`<Sidebar tone="stage">`** puts the sidebar on the stage in all three of its forms:
+  the panel, `collapsible="none"`, and the mobile sheet, which `className` never
+  reaches. Not supported together with `variant="inset"`. The default is unchanged.
+  **In your copy:** re-copy `components/ui/sidebar.tsx`, after `tokens.css`.
+- **An indigo accent**, with `<html data-dp-accent="indigo">`. It works with or without
+  `.dark`, which has to be on `<html>` as well. Without the attribute nothing changes.
+  Three tokens come with it: `--dp-accent` is whichever accent is in force, where
+  `--dp-aqua` stays the one colour it names, and `--dp-done` and `--dp-idle` mark
+  finished and not started. Those two are for shapes, not text.
+  **In your copy:** re-copy `styles/tokens.css`. If you edited yours, take the three
+  tokens in `:root` and `.dark`, the two `[data-dp-accent="indigo"]` blocks, and the
+  indigo selectors added to the contrast and print blocks — without those, the accent
+  outweighs both.
 
 - **`scripts/check-palette.mjs`** (`npm run check:palette`) — the chart ramp, measured
   the way a colour-blind reader sees it. The README said the five series are at least 53
@@ -215,7 +318,7 @@ your own copy, not just what moved in this repo.
 
 - **`@media (prefers-contrast: more)`** in `tokens.css`. Three tokens move and the rest
   stay: `--muted-foreground` to AAA (7:1), `--border` to the 3:1 that identifies a
-  control, `--input` past it. Hue and saturation are unchanged; only lightness. Raising
+  control, `--input` past it. Under the default accent only their lightness changes. Raising
   everything would flatten the difference between a heading and a hint, which is itself
   information.
   **In your copy:** re-copy `styles/tokens.css`. Nothing changes unless the reader has
@@ -225,10 +328,13 @@ your own copy, not just what moved in this repo.
   prints only the columns that were in view, and the light theme spends toner on a
   near-white background. Now the palette flips to black on white in both themes,
   overlays and chrome are excluded, scrolling containers print whole, shadows drop, and
-  rows, cards and headings do not break across a page.
+  rows, cards and headings do not break across a page. A dark page takes the light theme's
+  value for every other colour, or its fills would print as dark boxes under black words and
+  its status words too pale to read.
   **In your copy:** re-copy `styles/tokens.css` and `lib/toast.tsx` (the toast viewport
   and each toast gained a `data-slot`, which is what the print block hides them by). If
-  your app has its own chrome to keep off the page, add it to the exclusion list.
+  your app has its own chrome to keep off the page, add it to the exclusion list. If you
+  changed the light theme's colours, change them in the print block's two `.dark` rules too.
 - **`scripts/check-selectors.mjs`** (`npm run check:selectors`) — a rule naming a
   `data-slot` no component emits never matches and never errors. That is how the print
   block above first shipped hiding a `[data-slot="toast"]` that did not exist: the only
@@ -456,4 +562,5 @@ Extracted from [DataPond](https://github.com/lukesgood/datapond) on 31 August 20
 theme tokens plus 24 primitives. That snapshot was never tagged or released, so it is
 part of this release rather than a version of its own.
 
+[0.2.0]: https://github.com/lukesgood/deep-ui/releases/tag/v0.2.0
 [0.1.0]: https://github.com/lukesgood/deep-ui/releases/tag/v0.1.0

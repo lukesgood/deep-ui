@@ -49,6 +49,11 @@ theme the author happened to be using.
 
 If you need a colour the tokens do not have, add the token.
 
+That is also what lets a component stand on the stage, where the tokens take other values.
+A `dark:` variant does not help there: it follows the page's theme, and the stage is navy
+in the light one too. Look at a new component inside `.dp-stage` in both themes, next to
+the ones in the gallery's Stage section.
+
 ### Status colours have two steps, and they are not interchangeable
 
 - `--dp-good` / `--dp-warn` / `--dp-bad` — the **solid** step: fills, borders, icons.
@@ -139,16 +144,20 @@ npm run check:palette -- --verbose    # every measurement, plus all pairs and st
 npm run check:selectors               # rules in tokens.css that point at nothing
 ```
 
-It reads the real values out of `src/styles/tokens.css` and measures 464 pairs across
-four palettes — every text token against all four surfaces and against its own 10%
-tint, every foreground on the fill it sits on, and the solid status step, chart ramp
-and focus ring at 3:1.
+It reads the real values out of `src/styles/tokens.css` and measures 1248 pairs across
+eight palettes and the stage — every text token against all four surfaces and against its
+own 10% tint, every foreground on the fill it sits on, and the solid status step, chart
+ramp and focus ring at 3:1.
 
-Four palettes, not two, because `@media (prefers-contrast: more)` is a palette. It is
-merged onto the theme it overrides exactly the way the browser computes it, then
-measured whole. Conditional palettes are the ones nobody looks at, so they are the
-ones most worth checking. `@media print` is excluded from this deliberately: it is a
-paper palette, and measuring it against screen rules would only produce noise.
+Eight palettes, not two, because an accent is a palette and so is
+`@media (prefers-contrast: more)`. Each is merged onto the theme it overrides exactly the
+way the browser computes it, then measured whole. The inside of `.dp-stage` is four more,
+light and dark at each contrast, on its own two grounds and without the chart ramp.
+Conditional palettes are the ones nobody looks at, so they are the ones most worth
+checking. `@media print` is excluded from this deliberately: it is a paper palette, and
+measuring it against screen rules would only produce noise. `test/token-reader.test.ts`
+holds that one: a dark page has to print in the light theme's colours, so a colour you add
+to or change in the light theme goes into the print block's `.dark` rules as well.
 
 `check:selectors` is the other half of the same problem. A rule that names a
 `data-slot` no component emits never matches and never complains — that is how the

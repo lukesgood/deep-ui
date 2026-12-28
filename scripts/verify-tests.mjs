@@ -235,6 +235,33 @@ const CASES = [
     from: "            onChange={(e) => refine(setQuery)(e.target.value)}",
     to: "            onChange={(e) => setQuery(e.target.value)}",
   },
+
+  /* ── the stage and the parts that came with it ────────────────────────────── */
+
+  {
+    suite: "test/list-detail.test.tsx",
+    test: "on a narrow screen focus follows the reader in and back out",
+    file: "src/components/ui/list-detail.tsx",
+    breaks: "the way back to the chosen item — focus lands on the list as a whole",
+    from: "      item?.focus()\n",
+    to: "",
+  },
+  {
+    suite: "test/segment-bar.test.tsx",
+    test: "the legend says every state and its count in words",
+    file: "src/components/ui/segment-bar.tsx",
+    breaks: "the counts in the legend — only the aria-hidden blocks still carry them",
+    from: '{s.label} <span className="dp-num font-medium text-foreground">{s.count}</span>',
+    to: "{s.label}",
+  },
+  {
+    suite: "test/stage.test.tsx",
+    test: "a stage sidebar keeps its tone in the mobile sheet",
+    file: "src/components/ui/sidebar.tsx",
+    breaks: "the stage on the mobile sheet — navy on a desktop, light on a phone",
+    from: ',\n            tone === "stage" && "dp-stage"\n',
+    to: "\n",
+  },
 ]
 
 /* ── refuse to start on top of uncommitted work ───────────────────────────── */
