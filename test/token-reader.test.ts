@@ -157,6 +157,11 @@ describe("reading the file", () => {
     expect(() => resolveTokens(`:root { --border: #111111;`)).toThrow("unterminated")
   })
 
+  test("a comma excuses a font stack, not a colour", () => {
+    const t = resolveTokens(`:root { --border: hsl(1, 2%, 3%); --dp-font: Inter, sans-serif; }`)
+    expect(t).toEqual({ "--border": { unparsed: "hsl(1, 2%, 3%)" } })
+  })
+
   test("an unreadable colour is reported, an empty one included", () => {
     const t = resolveTokens(`:root { --border: oklch(0.5 0.1 200); --input: ; --radius: 1rem; }`)
     expect(t["--border"]).toEqual({ unparsed: "oklch(0.5 0.1 200)" })
@@ -178,6 +183,27 @@ describe("shapes it does not follow", () => {
     [`[data-dp-accent="rose"] { --border: #111111; }`, "unsupported selector: [data-dp-accent=\"rose\"]"],
   ])("%s", (css, message) => {
     // In every state: an error that waits for the right palette is a skip in the others.
+    expect(() => resolveTokens(css)).toThrow(message)
+  })
+
+  // None of these names says "colour"; each is one because a colour token reads it.
+  test.each([
+    [
+      `:root { --dp-stage: #0a1230; } .dark.dp-stage { --dp-stage: #ffffff; }
+        .dp-stage { --background: var(--dp-stage); }`,
+      "unsupported selector: .dark.dp-stage",
+    ],
+    [
+      `:root { --brand: #111111; --primary: var(--brand); }
+        @media (min-width: 1px) { :root { --brand: #ffffff; } }`,
+      "unsupported at-rule: @media (min-width: 1px)",
+    ],
+    [
+      `:root { --base: #111111; --brand: var(--base); --primary: var(--missing, var(--brand)); }
+        .card { --base: #ffffff; }`,
+      "unsupported selector: .card",
+    ],
+  ])("a variable that feeds a colour counts as one: %s", (css, message) => {
     expect(() => resolveTokens(css)).toThrow(message)
   })
 

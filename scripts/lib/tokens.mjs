@@ -13,8 +13,9 @@
  *              those joined into one compound, `.dp-stage` alone, and comma lists
  *   at-rules   `@media (prefers-contrast: more)` and `@media print`, any number of each
  *
- * A colour token set anywhere else — another selector, another query, a `@layer`, a
- * nested rule — throws. Skipping it would measure a palette the browser does not show.
+ * A colour token, or a variable one reads, set anywhere else — another selector, another
+ * query, a `@layer`, a nested rule — throws. Skipping it would measure a palette the
+ * browser does not show.
  * A rule that sets no colour token may have any shape; it is not read.
  *
  * Nothing here decides pass or fail. A token whose value it cannot read comes back
@@ -144,9 +145,32 @@ function parseBlock(prelude, body) {
   return block
 }
 
-/** @type {(block: Block) => boolean} */
-const setsColor = (block) =>
-  block.declarations.some((d) => COLOR_NAME.test(d.name)) || block.children.some(setsColor)
+/** The names a value reads through `var()`, fallbacks included.
+ *  @param {string} value */
+const varRefs = (value) =>
+  [...value.matchAll(/(?<![\w-])var\(\s*(--[\w-]+)/gi)].map((m) => m[1])
+
+/** Every name a colour depends on: the colour tokens, and whatever they reach through
+ *  `var()`. A `--brand` behind `--primary` decides a colour as surely as `--primary`
+ *  does, and nothing in its name says so. References are taken from every declaration,
+ *  not just the winning ones, because which one wins depends on the state.
+ *  @param {Block} sheet */
+function colorNames(sheet) {
+  /** @type {Map<string, string[]>} */
+  const refs = new Map()
+  const visit = (/** @type {Block} */ block) => {
+    for (const { name, value } of block.declarations) {
+      refs.set(name, [...(refs.get(name) ?? []), ...varRefs(value)])
+    }
+    block.children.forEach(visit)
+  }
+  visit(sheet)
+
+  // A Set hands its loop the names added during it, so this runs to the end of the chain.
+  const names = new Set([...refs.keys()].filter((name) => COLOR_NAME.test(name)))
+  for (const name of names) for (const ref of refs.get(name) ?? []) names.add(ref)
+  return names
+}
 
 /* ── cascade ──────────────────────────────────────────────────────────────── */
 
@@ -185,6 +209,12 @@ const MEDIA = new Map([
 function parseRules(css) {
   /** @type {Rule[]} */
   const rules = []
+  const sheet = parseBlock("", stripComments(css))
+  const colors = colorNames(sheet)
+
+  /** @type {(block: Block) => boolean} */
+  const setsColor = (block) =>
+    block.declarations.some((d) => colors.has(d.name)) || block.children.some(setsColor)
 
   /** @param {Block} parent @param {Rule["media"]} media */
   const collect = (parent, media) => {
@@ -215,7 +245,7 @@ function parseRules(css) {
     }
   }
 
-  collect(parseBlock("", stripComments(css)), [])
+  collect(sheet, [])
   return rules
 }
 
@@ -250,8 +280,7 @@ function computeStyle(rules, el, inherited) {
   matched.sort((a, b) => +a.important - +b.important || a.specificity - b.specificity)
   const own = new Map(matched.map((d) => [d.name, d.value]))
 
-  const refs = (/** @type {string} */ name) =>
-    [...(own.get(name) ?? "").matchAll(/(?<![\w-])var\(\s*(--[\w-]+)/gi)].map((m) => m[1])
+  const refs = (/** @type {string} */ name) => varRefs(own.get(name) ?? "")
 
   // Asked of every name, rather than noticed when resolving comes back round: a name
   // that merely points at a cycle may still use its fallback, a member may not.
@@ -300,8 +329,8 @@ export function resolveTokens(css, state = {}) {
   /** @type {Record<string, Color | { unparsed: string }>} */
   const out = {}
   for (const [name, { value, source }] of computed) {
-    // Gradients, shadows and font stacks are not single colours; skip by shape.
-    if (value !== null && /gradient|,/.test(value) && !/^rgba?\(/i.test(value)) continue
+    // Gradients, shadows and font stacks do not parse, and have no colour name to answer
+    // for, so they drop out here. A colour token holding one is reported like any other.
     const color = value === null ? null : parseColor(value)
     if (color) out[name] = color
     // Never an empty string: the checkers ask `token.unparsed`, and "" would say no.
