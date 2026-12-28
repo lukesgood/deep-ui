@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 
 import { AssistantShell } from "../../../templates/assistant-shell"
 import { DataTable } from "../../../templates/data-table"
+import { ListDetailTemplate } from "../../../templates/list-detail"
 import { Overview } from "../../../templates/overview"
 import { Profile } from "../../../templates/profile"
 import { Settings } from "../../../templates/settings"
@@ -12,6 +13,7 @@ import { SignIn } from "../../../templates/sign-in"
  *  so what you see here is what you would get by copying the file. */
 export const TEMPLATES = [
   { id: "overview", title: "Overview", render: Overview },
+  { id: "list-detail", title: "List and detail", render: ListDetailTemplate },
   { id: "sign-in", title: "Sign in", render: SignIn },
   { id: "profile", title: "Your account", render: Profile },
   { id: "settings", title: "Settings", render: Settings },

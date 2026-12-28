@@ -69,7 +69,10 @@ export default function App() {
         <ConfirmProvider>
           <TooltipProvider>
             <div className="flex min-h-svh flex-col">
-              <div className="flex h-10 shrink-0 items-center gap-3 border-b bg-background px-3">
+              {/* A template takes the screen to be its own, so on a wide one its menu
+                  starts at the very top and would lie over the way back. The bar stays
+                  put there, and the menus below start under it. */}
+              <div className="flex h-10 shrink-0 items-center gap-3 border-b bg-background px-3 md:sticky md:top-0 md:z-[var(--dp-z-sticky)]">
                 <Button variant="ghost" size="sm" render={<a href="#templates" />}>
                   <ArrowLeft /> Gallery
                 </Button>
@@ -84,7 +87,7 @@ export default function App() {
                   {dark ? <Sun /> : <Moon />}
                 </Button>
               </div>
-              <div className="min-h-0 flex-1">
+              <div className="min-h-0 flex-1 [&_[data-slot=app-rail]]:top-10 [&_[data-slot=app-rail]]:h-[calc(100svh-2.5rem)] [&_[data-slot=sidebar-container]]:top-10 [&_[data-slot=sidebar-container]]:h-auto">
                 <template.render />
               </div>
             </div>
