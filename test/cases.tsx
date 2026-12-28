@@ -49,12 +49,14 @@ import { PreviewCard, PreviewCardContent, PreviewCardTrigger } from "@/component
 import { Progress, ProgressLabel, ProgressTrack, ProgressValue } from "@/components/ui/progress"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { SegmentBar } from "@/components/ui/segment-bar"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarMenuSkeleton, SidebarProvider, SidebarRail, SidebarSeparator, SidebarTrigger } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Slider, SliderLabel, SliderTrack, SliderValue } from "@/components/ui/slider"
+import { Stat, StatHint, StatLabel, StatValue } from "@/components/ui/stat"
 import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -261,6 +263,7 @@ export const CASES: Record<string, React.ReactNode> = {
     </RadioGroup>
   ),
   "scroll-area": <ScrollArea className="h-10">Content</ScrollArea>,
+  "segment-bar": <SegmentBar segments={[{ tone: "good", label: "On track", count: 2 }]} />,
   select: (
     <Select defaultValue="a" open>
       <SelectTrigger aria-label="Select"><SelectValue /></SelectTrigger>
@@ -304,6 +307,9 @@ export const CASES: Record<string, React.ReactNode> = {
   skeleton: <Skeleton className="h-4 w-20" />,
   slider: (
     <Slider defaultValue={50}><SliderLabel>Label</SliderLabel><SliderValue /><SliderTrack /></Slider>
+  ),
+  stat: (
+    <dl><Stat><StatLabel>Label</StatLabel><StatValue>3</StatValue><StatHint>Hint</StatHint></Stat></dl>
   ),
   switch: <Switch aria-label="Switch" />,
   table: (

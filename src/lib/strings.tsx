@@ -58,6 +58,8 @@ export const DEFAULT_STRINGS = {
   "passwordInput.hide": "Hide password",
   "passwordInput.show": "Show password",
 
+  "segmentBar.empty": "Nothing yet",
+
   "sheet.close": "Close",
 
   "sidebar.label": "Sidebar",

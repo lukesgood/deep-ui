@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 
 import { Sidebar, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
+import { Stat, StatHint, StatLabel, StatValue } from "@/components/ui/stat"
 
 afterEach(cleanup)
 
@@ -59,4 +60,21 @@ test("a sidebar is not a stage unless asked", () => {
   render(<SidebarProvider><Sidebar>Menu</Sidebar></SidebarProvider>)
   expect(document.querySelector(".dp-stage")).toBeNull()
   expect(slot("sidebar-container")!.className).toContain("border-r")
+})
+
+test("a stat is a term and its values, and a bad one uses the text step", () => {
+  render(
+    <dl>
+      <Stat>
+        <StatLabel>Label</StatLabel>
+        <StatValue tone="bad">3</StatValue>
+        <StatHint>Hint</StatHint>
+      </Stat>
+    </dl>
+  )
+  expect(slot("stat-label")!.tagName).toBe("DT")
+  expect(slot("stat-value")!.tagName).toBe("DD")
+  expect(slot("stat-hint")!.tagName).toBe("DD")
+  // --dp-bad is for shapes; a number is read, so it takes the step made for text.
+  expect(slot("stat-value")!.className).toContain("--dp-bad-text")
 })
