@@ -12,6 +12,24 @@ your own copy, not just what moved in this repo.
 
 ### Fixed
 
+- `check:tokens` keyed its allowlists (`allowed`, `allowedIn`) with forward slashes,
+  but `relative(ROOT, file)` returns backslash paths on Windows — so every
+  documented exception (the select popup's `z-10`, the whole `templates/` tree)
+  failed to match and reported as a violation instead. Paths are normalised to `/`
+  once, where `rel` is computed, so an exception and the path it is reported under
+  are the same string on every OS.
+  **In your copy:** nothing; the linter never leaves this repo.
+- `verify:tests` and `check:docs` (`npm run verify:tests`, `npm run check:docs`) ran
+  Vitest through `execFileSync("npx", …)`, with no shell behind it. On Windows `npx`
+  only exists as `npx.cmd`, which that call cannot resolve, so both threw `ENOENT`
+  before a single test ran — `verify:tests` reported every injection unnoticed, and
+  `check:docs` failed outright. `verify:tests` also compared its injection strings
+  against `\n`-only source; a Windows checkout with `core.autocrlf` on has `\r\n`
+  there instead, so a real injection site read as moved and was reported `STALE`
+  regardless of the shell problem. Both scripts now resolve Vitest's own CLI entry
+  from its package.json and run it with `process.execPath`, and `verify:tests`
+  matches a file's actual line ending instead of assuming LF.
+  **In your copy:** nothing; test tooling never leaves this repo.
 - **`ComboboxInput` overflowed a narrow `Combobox`.** The input sits in a flex wrapper
   with `flex-1`, but a flex item's default `min-width` is `auto`, not `0` — it will not
   shrink past its intrinsic width, the browser's ~170px default for a text input. Give
@@ -104,6 +122,32 @@ your own copy, not just what moved in this repo.
   `max-w-(--available-width)` so it fits a narrow viewport.
 
 ### Added
+
+- **`scripts/check-palette.mjs`** (`npm run check:palette`) — the chart ramp, measured
+  the way a colour-blind reader sees it. The README said the five series are at least 53
+  degrees apart in hue, which is true and was never enough: hue distance says nothing
+  about protan or deutan vision, and `--chart-4` beside `--chart-5` is green beside
+  orange, the textbook deutan confusion. The check simulates protan, deutan and tritan
+  vision (Machado et al. 2009) and holds neighbouring series ΔE 8 apart in OKLab — 6 to 8
+  is a warning, legal only with direct labels — plus ΔE 15 with normal vision, a
+  lightness band for each ground, and a chroma floor. **It failed on the shipped tokens:**
+  slots 4 and 5 were ΔE 4.5 apart for a deutan reader in the light theme and 2.4 for a
+  protan reader in the dark, where four series also sat above the 0.48–0.67 lightness
+  band. Dark `--chart-5` (`#fbbd23`) was also ΔE 0.48 from `--dp-warn` (`#fbbf24`) —
+  close enough that a plain data series read as a warning. The parsing moved to
+  `scripts/lib/tokens.mjs`, shared with `check:contrast`, whose output is unchanged to
+  the byte.
+
+  **The ramp is retuned to pass.** Light moves one slot: `--chart-5` from `#d26d09` to
+  `#a25200` (hue held, only lightness and chroma come down). Dark moves further, because
+  the whole ramp sat above the band: `--chart-1` `#23bcd7` → `#00a4d1`, `--chart-2`
+  `#847ef7` → `#827cf5`, `--chart-3` `#e755c2` → `#e751ba`, `--chart-4` `#80cb4d` →
+  `#5ba866`, `--chart-5` `#fbbd23` → `#cc8300`. Slot order is unchanged.
+  **In your copy:** paste these into `tokens.css` — light `:root`:
+  `--chart-1: #0995ad; --chart-2: #5f58e4; --chart-3: #d756b7; --chart-4: #539924;
+  --chart-5: #a25200;` and dark `.dark`: `--chart-1: #00a4d1; --chart-2: #827cf5;
+  --chart-3: #e751ba; --chart-4: #5ba866; --chart-5: #cc8300;`. Slot order (1–5) is
+  unchanged, so nothing downstream needs to move — only the six hex values above.
 
 - **Every gallery panel now shows its own source**, under a Code button with a copy
   action. The snippet is not written anywhere: `examples/demo/vite-plugin-panel-source.ts`
