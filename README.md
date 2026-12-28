@@ -391,8 +391,8 @@ and the light theme spends toner on a near-white background. So:
 
 - the palette flips to black on white, in both themes and under both accents, and the stage
   prints as dark ink on white
-- a dark page takes the light theme's fills, status colours and chart ramp, so it prints as
-  the light one does
+- a dark page takes the light theme's fills, status colours and chart ramp. What a component
+  sets with a `dark:` class stays, such as the grey inside a text field
 - sidebar, app rail, tab bar, toasts and every overlay are `display: none` — a dialog on
   paper is a screenshot of a moment, not a document
 - scrolling containers (`table-container`, the scroll-area viewport, the conversation log)
