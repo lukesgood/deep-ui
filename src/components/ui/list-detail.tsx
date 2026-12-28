@@ -205,6 +205,9 @@ function ListDetail({
       }
       place.current = focused
       entered.clear()
+      // Back in the page by themselves, so there is nobody left to bring back.
+      callOff.current?.()
+      callOff.current = undefined
     }
     remember()
     document.addEventListener("focusin", remember)
@@ -268,6 +271,17 @@ function ListDetailList({
   })
 }
 
+/** The chosen item has a bar at its start edge besides its fill, which is faint by itself
+ *  and all but the same as the one under the pointer. The bar is a border and not a
+ *  background, because forced colours and most printers leave backgrounds out, and it is
+ *  drawn over the padding, so choosing an item does not push its text along. */
+const ITEM_CLASS = [
+  "relative block w-full min-w-0 rounded-lg px-3 py-2 text-start text-sm outline-hidden transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
+  // Said again for `hover:`, which would otherwise win while the pointer is on it.
+  "data-active:bg-accent data-active:font-medium data-active:text-accent-foreground data-active:hover:bg-accent",
+  "data-active:before:absolute data-active:before:inset-y-2 data-active:before:start-0 data-active:before:rounded-full data-active:before:border-2 data-active:before:border-primary",
+]
+
 /** A button that asks for its `value`. Give `render` a link and the address decides
  *  instead: the click is left alone, so opening in a new tab works as on any link, and
  *  the app reads `selected` from the address. Whatever is passed to `render` is taken
@@ -309,10 +323,7 @@ function ListDetailItem({
       {
         ...own,
         "aria-current": isSelected ? "true" : undefined,
-        className: cn(
-          "block w-full min-w-0 rounded-lg px-3 py-2 text-start text-sm outline-hidden transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 data-active:bg-accent data-active:font-medium data-active:text-accent-foreground",
-          className
-        ),
+        className: cn(ITEM_CLASS, className),
       },
       props
     ),

@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/stage"
 import { Textarea } from "@/components/ui/textarea"
 import { useConfirm } from "@/lib/confirm"
+import { cn } from "@/lib/utils"
 
 /** A list of requests beside the one that is open, in an app with too many sections for
  *  a rail.
@@ -359,10 +360,10 @@ function MenuItems({ items }: { items: Section[] }) {
   )
 }
 
-function StateBadge({ state }: { state: State }) {
+function StateBadge({ state, className }: { state: State; className?: string }) {
   const { label, icon: Icon, badge } = STATES[state]
   return (
-    <Badge variant="outline" className={badge}>
+    <Badge variant="outline" className={cn(badge, className)}>
       <Icon aria-hidden="true" /> {label}
     </Badge>
   )
@@ -376,11 +377,12 @@ function RequestItem({ request }: { request: Request }) {
   const { days, unit } = age(request)
 
   return (
-    <ListDetailItem value={request.id} className="space-y-1 py-3 data-active:font-normal">
+    <ListDetailItem value={request.id} className="group/request space-y-1 py-3">
       <span className="block font-semibold">{request.title}</span>{" "}
       <span className="block text-xs text-muted-foreground">{request.place}</span>{" "}
       <span className="flex items-center justify-between gap-2 pt-1">
-        <StateBadge state={request.state} />{" "}
+        {/* On the fill of the chosen row a tinted state would fall short of 4.5:1. */}
+        <StateBadge state={request.state} className="group-data-active/request:bg-card" />{" "}
         <span className="dp-num text-xs text-muted-foreground">
           {days} {unit}
         </span>

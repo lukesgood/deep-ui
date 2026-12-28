@@ -149,6 +149,17 @@ test("the header and the menu count the requests that are in the list", () => {
   expect(here[0].closest("li")!.textContent).toBe(`Requests${open} open`)
 })
 
+test("a chosen request is marked the way the component marks it, and its state stays legible", () => {
+  show()
+  for (const item of requests()) {
+    expect([...item.classList].filter((c) => c === "data-active:font-normal" || c === "data-active:font-medium")).toEqual(["data-active:font-medium"])
+    // The tint of a state over the fill of a chosen row is under 4.5:1 in the light theme.
+    const badge = item.querySelector('[data-slot="badge"]')!
+    expect([...badge.classList]).toContain("group-data-active/request:bg-card")
+    expect(badge.closest(".group\\/request")).toBe(item)
+  }
+})
+
 test("the days in the list are the days in the detail", async () => {
   show()
   for (const item of requests()) {

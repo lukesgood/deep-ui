@@ -177,6 +177,21 @@ test("on a wide screen focus stays on the item", () => {
   expect(screen.queryByRole("button", { name: "Back to the list" })).toBeNull()
 })
 
+/** Class names, because no stylesheet is loaded here. What they add up to, in both
+ *  directions and in forced colours, has to be looked at in a browser. */
+test("the chosen item keeps its fill under the pointer, and has a mark that is no fill", () => {
+  setViewport(false)
+  render(<Example initial="b" />)
+  const classes = [...button("Beta").classList]
+  expect(classes).toContain("hover:bg-muted")
+  expect(classes).toContain("data-active:hover:bg-accent")
+  // A border and not a background, which forced colours take away. Only on the chosen one:
+  // they also give a transparent border a colour.
+  expect(classes).toEqual(expect.arrayContaining(["data-active:before:border-2", "data-active:before:border-primary"]))
+  expect(classes).toContain("data-active:before:start-0")
+  expect(classes.filter((c) => c.includes("before:") && !c.startsWith("data-active:"))).toEqual([])
+})
+
 test("with nothing chosen, a wide screen says so", () => {
   setViewport(false)
   render(<Example empty="Choose an item" />)
@@ -403,6 +418,33 @@ test("a dialog opened from elsewhere in the page keeps its own way back", async 
   rerender(page(null, false))
   await act(() => new Promise((done) => setTimeout(done, 20)))
   expect(document.activeElement).toBe(name)
+})
+
+test("a reader who has come back to the page is not moved when the dialog closes later", async () => {
+  setViewport(true)
+  const page = (selected: string | null, isOpen: boolean) => (
+    <>
+      <Example selected={selected} onSelectedChange={() => {}} />
+      <div role="dialog" data-closed={isOpen ? undefined : ""}><button type="button">Send</button></div>
+    </>
+  )
+  // Into the dialog again before it closes, or with the focus on nothing by then.
+  for (const ending of ["inside", "nowhere"]) {
+    const { rerender, unmount } = render(page("b", true))
+    screen.getByLabelText("Note").focus()
+    const send = button("Send")
+    send.focus()
+    rerender(page(null, true))
+    const search = screen.getByLabelText("Search the site")
+    search.focus()
+    if (ending === "inside") send.focus()
+    else search.blur()
+    const last = document.activeElement
+    rerender(page(null, false))
+    await act(() => new Promise((done) => setTimeout(done, 20)))
+    expect(document.activeElement, ending).toBe(last)
+    unmount()
+  }
 })
 
 test("inside a dialog of its own, focus moves as on a page", () => {
