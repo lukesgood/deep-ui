@@ -49,6 +49,11 @@ theme the author happened to be using.
 
 If you need a colour the tokens do not have, add the token.
 
+That is also what lets a component stand on the stage, where the tokens take other values.
+A `dark:` variant does not help there: it follows the page's theme, and the stage is navy
+in the light one too. Look at a new component inside `.dp-stage` in both themes, next to
+the ones in the gallery's Stage section.
+
 ### Status colours have two steps, and they are not interchangeable
 
 - `--dp-good` / `--dp-warn` / `--dp-bad` — the **solid** step: fills, borders, icons.
@@ -147,8 +152,8 @@ and focus ring at 3:1.
 Eight palettes, not two, because an accent is a palette and so is
 `@media (prefers-contrast: more)`. Each is merged onto the theme it overrides exactly the
 way the browser computes it, then measured whole. The inside of `.dp-stage` is four more,
-light and dark at each contrast, on its own two grounds and without the chart ramp. Conditional palettes are the ones nobody looks at, so they are the
-ones most worth checking. `@media print` is excluded from this deliberately: it is a
+light and dark at each contrast, on its own two grounds and without the chart ramp.
+Conditional palettes are the ones nobody looks at, so they are the ones most worth checking. `@media print` is excluded from this deliberately: it is a
 paper palette, and measuring it against screen rules would only produce noise.
 
 `check:selectors` is the other half of the same problem. A rule that names a

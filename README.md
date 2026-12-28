@@ -1,13 +1,14 @@
 # Deep
 
-**Layered depth, one aqua current.** Neutrals are slate hue-biased toward the aqua accent
+**Layered depth, one aqua current by default.** Neutrals are slate hue-biased toward the aqua accent
 rather than left at a default grey, elevation is carried by a two-stop shadow plus a faint
-top hairline, and a single gradient does all the emphasis work.
+top hairline, and a single gradient does all the emphasis work. An app can swap the aqua for
+indigo with one attribute, and put its navigation and headings on a navy [stage](#the-stage).
 
 Theme tokens plus 54 UI primitives, packaged as a **copy-in source template** you can drop
 into any React app. MIT licensed — copy it, edit it, ship it.
 
-Currently **v0.1.0**. Since you copy the source rather than install it, a version is not
+Currently **v0.2.0**. Since you copy the source rather than install it, a version is not
 something you can bump — it is a point you can name. Take a copy at a tag, and
 [CHANGELOG.md](./CHANGELOG.md) tells you what to change in your own files to catch up.
 
@@ -148,6 +149,10 @@ import { ConfirmProvider } from "@/lib/confirm"
 Driven by a `.dark` class on an ancestor (`@custom-variant dark (&:is(.dark *))`). Toggle
 `document.documentElement.classList.toggle("dark")` — the template ships no theme switcher.
 
+With the default accent that ancestor may be any element. With the indigo one it has to be
+`<html>`, because the attribute that picks the accent is there and one selector matches the
+two together. See [Accents](#accents).
+
 ---
 
 ## Tokens
@@ -191,10 +196,14 @@ These are **not** Tailwind theme colors — reach them with arbitrary-value synt
 | Token | Purpose |
 |---|---|
 | `--dp-gradient` | the signature current — logo, active rails, key emphasis |
-| `--dp-aqua` | the accent as a raw value |
+| `--dp-accent` | whichever accent is in force, as a raw value |
+| `--dp-aqua` | the aqua, which stays aqua under every accent |
 | `--dp-good` / `--dp-warn` / `--dp-bad` | the status triad, **solid step** — fills, borders, icons |
 | `--dp-good-text` / `--dp-warn-text` / `--dp-bad-text` | the status triad, **text step** — words |
+| `--dp-done` / `--dp-idle` | finished, and not started — shapes only, there is no text step |
 | `--dp-managed` | provider-managed resources (vs. self-hosted) |
+| `--dp-stage` / `--dp-stage-raised` | the navy ground of the stage, and a fill on it |
+| `--dp-bottom-inset` | how much of the window's bottom edge an `AppTabBar` covers; zero without one |
 | `--dp-shadow` / `--dp-shadow-lg` | two-stop elevation |
 | `--dp-hairline` | the faint top highlight on a raised surface |
 
@@ -210,6 +219,68 @@ the two are the same value and the distinction costs you nothing.
 <span className="text-[var(--dp-warn-text)]">Degraded</span>
 ```
 
+### Accents
+
+Aqua is the default. For indigo, put an attribute on `<html>`:
+
+```html
+<html data-dp-accent="indigo">
+<html data-dp-accent="indigo" class="dark">
+```
+
+It changes the accent, `#4f46e5` light and `#929bff` dark, and the neutrals, which lean
+toward it the way the default ones lean toward aqua. Status colours, the chart ramp and
+`--dp-gradient` are the same under both. Without the attribute nothing changes.
+
+The accent is only supported with the attribute and `.dark` both on `<html>`. A `.dark`
+further down the page still works for an app that stays on aqua.
+
+Write `--dp-accent` where you mean the accent. `--dp-aqua` names a colour and keeps it.
+
+### The stage
+
+`.dp-stage` is a navy ground for navigation and page headings. Inside it the tokens keep
+their names and take values that work on navy, so a `Button`, a `Badge`, an `Input`, a
+`Select` or `Tabs` stands on it without a prop. The stage is the same under both accents,
+and a little darker in the dark theme.
+
+```tsx
+<div className="dp-stage p-6">
+  <Button>Run now</Button>
+</div>
+```
+
+You rarely write the class yourself: `Stage`, `AppRail`, `AppTabBar` and
+`<Sidebar tone="stage">` carry it. Four rules come with it:
+
+- **No light surface inside.** Nothing turns the tokens back, so a `Card` in there is navy
+  too. Keep the work area beside the stage. `AppFrame` does that by painting itself with
+  `bg-[var(--dp-stage)]` instead of taking the class.
+- **No charts inside.** The ramp is not measured on navy.
+- **Popups opened from it use the page's own colours.** Menus, selects and dialogs render
+  into `<body>`, which is outside the stage. That is intended.
+- **Give the surface next to it a border.** In the dark theme the two are nearly equally
+  dark. `AppWorkspace` has one.
+
+A `dark:` class follows the page and not the stage: in the light theme it does not apply
+there, navy or not. If you write a component for both grounds, use tokens.
+
+Each state has one colour family, on a card and on the stage alike. These are the tones of
+`SegmentBar`:
+
+| Tone | Token | Meaning | Family |
+|---|---|---|---|
+| `done` | `--dp-done` | finished | blue |
+| `good` | `--dp-good` | on track | green |
+| `active` | `--dp-accent` | in progress, neither good nor bad | the accent |
+| `warn` | `--dp-warn` | needs attention | amber |
+| `bad` | `--dp-bad` | late, or failed | red |
+| `idle` | `--dp-idle` | not started | blue-grey |
+
+Do not put `active` and `done` in the same bar: under aqua the two are close enough to be
+mistaken for each other. And never let the colour say it alone. `SegmentBar` always draws a
+legend with the name and the count.
+
 ### Utility classes
 
 | Class | Effect |
@@ -218,6 +289,7 @@ the two are the same value and the distinction costs you nothing.
 | `.dp-gradient-text` | the gradient clipped to text |
 | `.dp-surface` | elevation shadow + top hairline — already applied by `<Card>` |
 | `.dp-elevated` | the heavier shadow, for modals and popovers |
+| `.dp-stage` | the navy ground, and the tokens that go with it — see [above](#the-stage) |
 | `.dp-num` | `font-variant-numeric: tabular-nums`, for figures in tables |
 
 A `shake` keyframe is also defined, for invalid-input feedback:
@@ -236,7 +308,7 @@ Tailwind v4 has no z-index theme namespace, so reach these with arbitrary-value 
 | Token | | |
 |---|---|---|
 | `--dp-z-raised` | 10 | fixed page chrome — the app sidebar |
-| `--dp-z-sticky` | 30 | sticky headers, and the sidebar's drag rail |
+| `--dp-z-sticky` | 30 | sticky headers, the bottom tab bar, and the sidebar's drag rail |
 | `--dp-z-backdrop` | 40 | the dim behind a modal |
 | `--dp-z-modal` | 50 | dialog, alert dialog, sheet |
 | `--dp-z-popover` | 60 | dropdown, select — must open above a modal |
@@ -268,7 +340,8 @@ Two more environments the reader can be in, both of which the tokens answer.
 costs nothing to honour, so it is honoured — but only where it buys something. Three
 tokens move and the rest stay: `--muted-foreground` goes to AAA (7:1), `--border` to the
 3:1 that identifies a control, `--input` past it. Hue and saturation do not change; only
-lightness. Raising *everything* would flatten the difference between a heading and a hint,
+lightness. On the stage only the borders move, since the rest is already past those targets.
+Raising *everything* would flatten the difference between a heading and a hint,
 and that difference is information too.
 
 These are measured, not asserted — `check:contrast` merges the override onto each theme
@@ -279,9 +352,10 @@ somebody who will not log in. Left alone, the sidebar prints as a grey column do
 page, a table that scrolls sideways prints only the columns that happened to be in view,
 and the light theme spends toner on a near-white background. So:
 
-- the palette flips to black on white, in both themes
-- sidebar, toasts and every overlay are `display: none` — a dialog on paper is a
-  screenshot of a moment, not a document
+- the palette flips to black on white, in both themes and under both accents, and the stage
+  prints as dark ink on white
+- sidebar, app rail, tab bar, toasts and every overlay are `display: none` — a dialog on
+  paper is a screenshot of a moment, not a document
 - scrolling containers (`table-container`, the scroll-area viewport, the conversation log)
   print whole
 - shadows drop, and rows, cards and headings do not break across a page
@@ -309,14 +383,99 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter" })
 
 ## Components
 
-`accordion` · `alert` · `alert-dialog` · `avatar` · `badge` · `breadcrumb` · `button` ·
-`card` · `checkbox` · `checkbox-group` · `citations` · `collapsible` · `combobox` ·
-`composer` · `context-menu` · `conversation` · `dialog` · `dropdown-menu` · `error-box`
-· `field` · `input` · `label` · `markdown` · `menubar` · `meter` · `navigation-menu` ·
-`number-field` · `otp-field` · `pagination` · `password-input` · `popover` ·
-`preview-card` · `progress` · `radio-group` · `scroll-area` · `select` · `separator` ·
-`sheet` · `sidebar` · `skeleton` · `slider` · `switch` · `table` · `tabs` · `textarea` ·
+`accordion` · `alert` · `alert-dialog` · `app-frame` · `avatar` · `badge` · `breadcrumb` ·
+`button` · `card` · `checkbox` · `checkbox-group` · `citations` · `collapsible` ·
+`combobox` · `composer` · `context-menu` · `conversation` · `dialog` · `dropdown-menu` ·
+`error-box` · `field` · `input` · `label` · `list-detail` · `markdown` · `menubar` ·
+`meter` · `navigation-menu` · `number-field` · `otp-field` · `pagination` ·
+`password-input` · `popover` · `preview-card` · `progress` · `radio-group` ·
+`scroll-area` · `segment-bar` · `select` · `separator` · `sheet` · `sidebar` ·
+`skeleton` · `slider` · `stage` · `stat` · `switch` · `table` · `tabs` · `textarea` ·
 `toggle` · `toggle-group` · `toolbar` · `tooltip`
+
+### App shells
+
+There are two, and the number of destinations decides between them.
+
+**Up to eight or so: `AppFrame`.** Navy around a work area, with an `AppRail` from Tailwind's
+`md` (768px) up and an `AppTabBar` below it. Render both; CSS shows one. The tab bar holds
+five.
+
+```tsx
+<AppFrame>
+  <AppRail label="Main">
+    <AppRailItem href="/" icon={<House />} current>Overview</AppRailItem>
+  </AppRail>
+  <AppFrameMain>
+    <Stage><StageTitle>Overview</StageTitle></Stage>
+    <AppWorkspace>…</AppWorkspace>
+  </AppFrameMain>
+  <AppTabBar label="Main, bottom bar">
+    <AppTabBarItem href="/" icon={<House />} current>Overview</AppTabBarItem>
+  </AppTabBar>
+</AppFrame>
+```
+
+**Nine or more: the `Sidebar`.** `SidebarProvider` takes the place of `AppFrame`, and on a
+phone the menu opens from a `SidebarTrigger` instead of a tab bar.
+
+```tsx
+<SidebarProvider className="bg-[var(--dp-stage)]">
+  <Sidebar tone="stage">…</Sidebar>
+  <AppFrameMain>
+    <Stage><SidebarTrigger className="md:hidden" />…</Stage>
+    <AppWorkspace>…</AppWorkspace>
+  </AppFrameMain>
+</SidebarProvider>
+```
+
+- **`SidebarInset` and `AppWorkspace` are never used together.** Both are the page's
+  `<main>`, and a page has one.
+- **`tone="stage"` is not supported with `variant="inset"`**, which paints the frame around
+  the page in the sidebar's page colour.
+- **While an `AppTabBar` is on a narrow screen, `--dp-bottom-inset` is its height.** The
+  frame and the toasts add it to their own spacing. Anything else you pin to the bottom has
+  to add it too.
+
+### Page heads and numbers
+
+- **`stage`** — the head of a page: `StageTitle` and `StageActions`, and under them an
+  optional `StageFigure` beside a `StageSummary`. The figure's `label` is required and only
+  read out, because "59%" on its own says nothing. For a summary box inside a page give
+  `Stage` `render={<div />}` and a radius, and `StageTitle` `render={<h2 />}`.
+- **`segment-bar`** — how many things are in each state. Up to `maxBlocks` items (30) one
+  block is one item; past that each state is one block as wide as its share. Nothing in it
+  can be pressed.
+- **`stat`** — one number with its name, inside a `dl` that you write.
+
+### A list beside its detail
+
+`list-detail` shows both side by side, and on a narrow screen one in place of the other
+with a way back. The app holds the selection: choosing an item only asks, through
+`onSelectedChange`, so an app can refuse while a draft is unsaved.
+
+```tsx
+<ListDetail selected={selected} onSelectedChange={setSelected}>
+  <ListDetailList label="Requests">
+    <ListDetailItem value="12">Water under the sink</ListDetailItem>
+  </ListDetailList>
+  <ListDetailPane label="Request" empty="Choose one from the list.">
+    {selected && <RequestForm key={selected} id={selected} />}
+  </ListDetailPane>
+</ListDetail>
+```
+
+Four things to know before you use it:
+
+- **On a narrow screen, closing the detail unmounts it, and what was typed in it is lost.**
+  Keeping a draft is the app's job: hold it above the pane, or refuse the change.
+- **Put `key={selected}` on the contents.** They keep their place in the tree from one item
+  to the next, so without a key a field shows the draft written for A under B.
+- **Whatever you pass to `render` counts as a link.** The item then leaves the click alone
+  and does not call `onSelectedChange`; your app reads `selected` from the address. The way
+  back still calls `onSelectedChange(null)`.
+- **Keep `ListDetail` mounted while the address changes.** If each address mounts a new one,
+  it does not know that the reader has just come from the list, and focus does not follow.
 
 ### Authentication
 
@@ -456,7 +615,7 @@ Three decisions in there worth knowing:
 
 Two more are worth calling out:
 
-- **`sidebar.tsx`** (723 lines) is the largest piece — a full collapsible app shell with
+- **`sidebar.tsx`** (748 lines) is the largest piece — a full collapsible app shell with
   rail, mobile sheet fallback, keyboard shortcut, and cookie-persisted state. It depends on
   `button`, `input`, `separator`, `sheet`, `skeleton`, `tooltip`, and `useIsMobile`.
 - **`markdown.tsx`** renders the Markdown subset an LLM actually emits. Parsing lives in
@@ -470,12 +629,14 @@ get reinvented ad hoc on every page.
 
 ## Templates
 
-`src/` gives you parts; `templates/` gives you five whole screens to start from. They
+`src/` gives you parts; `templates/` gives you seven whole screens to start from. They
 are copy-in the same way, and they import the primitives through the same `@/*` alias, so
 what you see in the gallery is what you get from the file.
 
 | | |
 |---|---|
+| [`overview`](templates/overview.tsx) | The first screen of an app: a rail and a tab bar, a figure on the stage, and the items under it in three columns |
+| [`list-detail`](templates/list-detail.tsx) | A list beside the request that is open, a long menu on the stage, and a question before an unsaved note is lost |
 | [`sign-in`](templates/sign-in.tsx) | Passkey, password and a sign-in link, with a second factor — one card, five steps |
 | [`profile`](templates/profile.tsx) | Identity, passkeys, active sessions, and the end of the road |
 | [`settings`](templates/settings.tsx) | Tabs, grouped fields, and a save bar that appears only once something changed |
@@ -483,7 +644,7 @@ what you see in the gallery is what you get from the file.
 | [`assistant-shell`](templates/assistant-shell.tsx) | An app shell with the assistant docked on the right |
 
 Each is a starting point, not a component — copy it and change everything. What is worth
-keeping is the wiring, which is invisible when right and expensive when wrong. Two things
+keeping is the wiring, which is invisible when right and expensive when wrong. Some things
 they demonstrate that are easy to get backwards:
 
 **Show people their passkeys and their sessions.** `profile` lists both, because they
@@ -508,6 +669,15 @@ announcing anything; twenty row menus are all called "Actions"; the pages are
 `<a href="#">` that go nowhere. Each is invisible in a screenshot and obvious to the
 person it breaks for. The template does the other version of all four, and
 `test/data-table.test.tsx` holds each one in place.
+
+**Count everything from one array.** In `overview` the percentage, the sentence, the bar and
+the cards all come from the same list. Type any of them in by hand and the day they
+disagree, nobody can tell which one is right.
+
+**Ask before a draft is lost, and only then.** In `list-detail` every way of leaving a
+request inside the screen goes through one function, which asks only if the note differs
+from the saved one. The menu, the browser's back button and closing the tab are not
+covered: those belong to your router and to `beforeunload`.
 
 **Let the browser validate, and supply only the wording.** `type="email" required` already
 knows what a malformed address is. A custom `validate` alongside it looks like it works
@@ -644,7 +814,7 @@ actually notice.
 
 | | held by a test | still needs a person |
 |---|---|---|
-| **Focus** | Tab stays inside an open Dialog; Dialog, AlertDialog and Sheet all return focus to the trigger; Combobox moves `aria-activedescendant` without moving focus off the input | whether the place focus lands *reads* sensibly; the sidebar's mobile Sheet |
+| **Focus** | Tab stays inside an open Dialog; Dialog, AlertDialog and Sheet all return focus to the trigger; Combobox moves `aria-activedescendant` without moving focus off the input; on a narrow screen `ListDetail` takes focus to the detail and back to the item | whether the place focus lands *reads* sensibly; the sidebar's mobile Sheet |
 | **State** | Accordion and Collapsible `aria-expanded`; Toggle `aria-pressed`; ToggleGroup as one tab stop with arrow keys inside; Tabs selection, and that arrowing does not activate | whether the panel is announced on switch; the sidebar's own collapsed state |
 | **Naming** | every control in every primitive has a non-empty accessible name, computed the way a browser computes it; `OtpField`'s boxes are told apart from one another | whether each name is a *good* name — "Show options" at the moment it is read |
 | **Forms** | a `Field` error reaches the control through `aria-describedby`, after the description rather than before it; `PasswordInput`'s toggle renames itself when the password shows | whether a `Fieldset` legend is announced when focus enters the group |
@@ -731,7 +901,7 @@ npm run check        # everything below, which is exactly what CI runs
 ```bash
 npm run typecheck       # the template and the tests
 npm run lint            # jsx-a11y and react-hooks; not a style tool
-npm test                # 345 tests — every component mounts, plus the behaviour above
+npm test                # 366 tests — every component mounts, plus the behaviour above
 npm run verify:tests    # breaks the code on purpose; the tests have to notice
 npm run check:tokens    # no literal colours, no raw z-index, no untranslatable labels
 npm run check:portable  # src/ imports nothing a copy would not have

@@ -10,6 +10,22 @@ your own copy, not just what moved in this repo.
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.2.0] — 2026-12-28
+
+A second accent, a navy stage for navigation and headings, five components, two templates,
+and everything else since 0.1.0. The accent and the stage are opt-in: an app that uses
+neither changes only where another entry below says so, the chart colours above all.
+
+**In your copy:** the accent and the stage need `styles/tokens.css`, `lib/toast.tsx`,
+`lib/strings.tsx` and `components/ui/sidebar.tsx` again. Take the tokens first: the toast
+and the sidebar read them. `components/ui/combobox.tsx` has a layout fix, and
+`components/ui/select.tsx` now says in a comment what `items` is for. The new component
+files are optional, one by one. Other files changed since 0.1.0 too, most of them for
+translation and RTL, and the entries below name what each change needs;
+`git diff v0.1.0 v0.2.0 -- src` shows all of it.
+
 ### Fixed
 
 - `check:tokens` keyed its allowlists (`allowed`, `allowedIn`) with forward slashes,
@@ -141,6 +157,21 @@ your own copy, not just what moved in this repo.
 
 ### Added
 
+- **`templates/overview.tsx`** — the first screen of an app: an `AppFrame` with its rail and
+  tab bar, one figure and a `SegmentBar` on the stage, and a search over the items below.
+  Everything on it is counted from one array.
+  **In your copy:** new file; take it or leave it. Of the new parts it needs
+  `app-frame`, `stage` and `segment-bar`.
+- **`templates/list-detail.tsx`** — a list of requests beside the open one, with a long menu
+  in `<Sidebar tone="stage">`. It asks before an unsaved note is lost.
+  **In your copy:** new file; take it or leave it. Of the new parts it needs
+  `app-frame`, `stage`, `list-detail` and the new `sidebar`, and `ConfirmProvider` above it.
+- **The gallery has a Stage section and an accent switch.** The section puts the same
+  buttons, badges, fields and tabs on a card and on the stage, and shows the five new
+  components. `AppFrame` is drawn in small windows of its own, so its tab bar is a real one
+  and stays out of the page around it. The switch sits beside the theme switch, here and
+  above every template.
+  **In your copy:** nothing to do; the demo is not part of what you copy.
 - **`components/ui/list-detail.tsx`** — a list beside the detail of one of its items, and
   on a narrow screen the one in place of the other, with a way back. The app holds the
   selection, so it can refuse a change while a draft is unsaved. Items are buttons, or
@@ -524,4 +555,5 @@ Extracted from [DataPond](https://github.com/lukesgood/datapond) on 31 August 20
 theme tokens plus 24 primitives. That snapshot was never tagged or released, so it is
 part of this release rather than a version of its own.
 
+[0.2.0]: https://github.com/lukesgood/deep-ui/releases/tag/v0.2.0
 [0.1.0]: https://github.com/lukesgood/deep-ui/releases/tag/v0.1.0
