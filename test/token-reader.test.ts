@@ -1,0 +1,196 @@
+// @vitest-environment node
+// Same reason as palette.test.ts: a file read and string work, no DOM, and happy-dom's
+// own URL cannot resolve the file: URL the reader locates tokens.css with.
+import { describe, expect, test } from "vitest"
+
+import { hex, readThemes, resolveTokens } from "../scripts/lib/tokens.mjs"
+
+/** The reader behind `check:contrast` and `check:palette`. When it disagrees with the
+ *  browser about which declaration wins, both checks measure a palette nobody sees and
+ *  report it green. */
+
+type Tokens = ReturnType<typeof resolveTokens>
+
+const hexOf = (t: Tokens, name: string) => hex(t[name])
+
+test("reading the real stylesheet gives the four palettes it always gave", () => {
+  expect(readThemes().map(([n]) => n)).toEqual([
+    "light", "dark", "light, prefers-contrast: more", "dark, prefers-contrast: more",
+  ])
+  const [[, light], [, dark]] = readThemes()
+  expect(hexOf(light, "--primary")).toBe("#066c7d")
+  expect(hexOf(dark, "--primary")).toBe("#22c3d6")
+})
+
+test("a light accent without :not(.dark) leaks into dark", () => {
+  const leaky = `:root { --border: #111111; } .dark { --border: #222222; }
+    [data-dp-accent="indigo"] { --border: #333333; }`
+  const guarded = leaky.replace("[data-dp", ":root:not(.dark)[data-dp")
+  expect(hexOf(resolveTokens(leaky, { dark: true, accent: "indigo" }), "--border")).toBe("#333333")
+  expect(hexOf(resolveTokens(guarded, { dark: true, accent: "indigo" }), "--border")).toBe("#222222")
+})
+
+test("a contrast override that forgets the accent selector loses to it", () => {
+  const forgot = `:root { --border: #111111; }
+    :root:not(.dark)[data-dp-accent="indigo"] { --border: #333333; }
+    @media (prefers-contrast: more) { :root { --border: #000000; } }`
+  const fixed = forgot.replace("{ :root {", `{ :root, :root:not(.dark)[data-dp-accent="indigo"] {`)
+  const state = { accent: "indigo", more: true } as const
+  expect(hexOf(resolveTokens(forgot, state), "--border")).toBe("#333333")
+  expect(hexOf(resolveTokens(fixed, state), "--border")).toBe("#000000")
+})
+
+test("a stage follows var() to the value its page gives it", () => {
+  const s = `:root { --dp-stage: #0a1230; } .dark { --dp-stage: #050817; }
+    .dp-stage { --background: var(--dp-stage); }`
+  expect(hexOf(resolveTokens(s, { stage: true }), "--background")).toBe("#0a1230")
+  expect(hexOf(resolveTokens(s, { stage: true, dark: true }), "--background")).toBe("#050817")
+})
+
+test("every matching media block is read, not only the first", () => {
+  const s = `:root { --border: #111111; --input: #111111; }
+    @media (prefers-contrast: more) { :root { --border: #000000; } }
+    @media (prefers-contrast: more) { :root { --input: #000000; } }`
+  const t = resolveTokens(s, { more: true })
+  expect([hexOf(t, "--border"), hexOf(t, "--input")]).toEqual(["#000000", "#000000"])
+})
+
+test("a colour set somewhere it cannot follow is an error, not a skip", () => {
+  expect(() => resolveTokens(`.card > * { --border: #111111; }`)).toThrow("unsupported selector")
+  expect(() => resolveTokens(`@media (min-width: 1px) { :root { --border: #111111; } }`)).toThrow("unsupported at-rule")
+  expect(() => resolveTokens(`.dp-num { font-variant-numeric: tabular-nums; }`)).not.toThrow()
+})
+
+test("a variable that refers to itself is unparsed", () => {
+  const t = resolveTokens(`:root { --border: var(--input); --input: var(--border); }`)
+  expect(t["--border"]).toHaveProperty("unparsed")
+})
+
+describe("which declaration wins", () => {
+  test("at equal specificity the later one, whatever the class order", () => {
+    const s = `.dark { --border: #222222; } :root { --border: #111111; }`
+    expect(hexOf(resolveTokens(s, { dark: true }), "--border")).toBe("#111111")
+  })
+
+  test("in a selector list, the most specific selector that matches counts", () => {
+    const s = `:root, :root.dark { --border: #222222; } .dark { --border: #111111; }`
+    expect(hexOf(resolveTokens(s, { dark: true }), "--border")).toBe("#222222")
+  })
+
+  test("!important beats specificity", () => {
+    const s = `:root { --border: #111111 !important; } :root.dark { --border: #222222; }`
+    expect(hexOf(resolveTokens(s, { dark: true }), "--border")).toBe("#111111")
+  })
+
+  test("dark keeps a root value it does not restate", () => {
+    const s = `:root { --border: #111111; } .dark { --input: #222222; }`
+    expect(hexOf(resolveTokens(s, { dark: true }), "--border")).toBe("#111111")
+  })
+
+  test("a media block applies only in its own state", () => {
+    const s = `:root { --border: #111111; }
+      @media print { :root, .dark { --border: #999999; } }
+      @media (prefers-contrast: more) { :root { --border: #000000; } }`
+    expect(hexOf(resolveTokens(s), "--border")).toBe("#111111")
+    expect(hexOf(resolveTokens(s, { print: true }), "--border")).toBe("#999999")
+    expect(hexOf(resolveTokens(s, { more: true }), "--border")).toBe("#000000")
+  })
+})
+
+describe("the stage inherits, it is not another rule on the root", () => {
+  test("its own value wins over a more specific, important one above it", () => {
+    const s = `.dp-stage { --border: #333333; }
+      :root:not(.dark)[data-dp-accent="indigo"] { --border: #111111 !important; }`
+    const state = { accent: "indigo", stage: true } as const
+    expect(hexOf(resolveTokens(s, state), "--border")).toBe("#333333")
+  })
+
+  test("a var() declared at the root keeps the root's answer", () => {
+    const s = `:root { --background: #111111; --card: var(--background); }
+      .dp-stage { --background: #333333; --popover: var(--background); }`
+    const t = resolveTokens(s, { stage: true })
+    expect([hexOf(t, "--card"), hexOf(t, "--popover")]).toEqual(["#111111", "#333333"])
+  })
+
+  test("without a stage, its rules touch nothing", () => {
+    const s = `:root { --border: #111111; } .dp-stage { --border: #333333; }`
+    expect(hexOf(resolveTokens(s), "--border")).toBe("#111111")
+  })
+})
+
+describe("var()", () => {
+  test("falls back only when the name has no usable value", () => {
+    const s = `:root { --ring: #111111; --border: var(--ring, #222222);
+      --input: var(--missing, var(--ring)); --card: var(--missing); }`
+    const t = resolveTokens(s)
+    expect([hexOf(t, "--border"), hexOf(t, "--input")]).toEqual(["#111111", "#111111"])
+    expect(t["--card"]).toEqual({ unparsed: "var(--missing)" })
+  })
+
+  test("reaches inside a function", () => {
+    const t = resolveTokens(`:root { --ink: 1 2 3; --border: rgb(var(--ink) / 0.5); }`)
+    expect(t["--border"]).toEqual([1, 2, 3, 0.5])
+  })
+
+  test("a fallback does not rescue a member of a cycle, but does rescue an outsider", () => {
+    const t = resolveTokens(`:root { --border: var(--input, #111111); --input: var(--border);
+      --card: var(--border, #222222); }`)
+    expect(t["--border"]).toHaveProperty("unparsed")
+    expect(hexOf(t, "--card")).toBe("#222222")
+  })
+})
+
+describe("reading the file", () => {
+  test("braces, quotes and selectors in a comment are not rules", () => {
+    const s = `/* it's not .dark { --border: #222222; } */
+      :root { --border: /* } */ #111111; }`
+    expect(hexOf(resolveTokens(s, { dark: true }), "--border")).toBe("#111111")
+  })
+
+  test("the last declaration may drop its semicolon, and a value may span lines", () => {
+    const t = resolveTokens(`:root{--input:\n rgb(1 2 3\n / 0.5);--border:#111111}`)
+    expect(t["--input"]).toEqual([1, 2, 3, 0.5])
+    expect(hexOf(t, "--border")).toBe("#111111")
+  })
+
+  test("a block that never closes is an error", () => {
+    expect(() => resolveTokens(`:root { --border: #111111;`)).toThrow("unterminated")
+  })
+
+  test("an unreadable colour is reported, an empty one included", () => {
+    const t = resolveTokens(`:root { --border: oklch(0.5 0.1 200); --input: ; --radius: 1rem; }`)
+    expect(t["--border"]).toEqual({ unparsed: "oklch(0.5 0.1 200)" })
+    // The checkers ask `value.unparsed`, so an empty string there would read as fine.
+    expect(t["--input"]).toEqual({ unparsed: "(empty)" })
+    expect(t).not.toHaveProperty("--radius")
+  })
+})
+
+describe("shapes it does not follow", () => {
+  test.each([
+    [`@layer base { :root { --border: #111111; } }`, "unsupported at-rule: @layer base"],
+    [`@media print, screen { :root { --border: #111111; } }`, "unsupported at-rule: @media print, screen"],
+    [`.dark { @media print { --border: #111111; } }`, "unsupported at-rule: @media print"],
+    [`:root { &.dark { --border: #111111; } }`, "unsupported selector: &.dark"],
+    [`:root, .card { --border: #111111; }`, "unsupported selector: .card"],
+    [`.dark .dp-stage { --border: #111111; }`, "unsupported selector: .dark .dp-stage"],
+    [`.dark.dp-stage { --border: #111111; }`, "unsupported selector: .dark.dp-stage"],
+    [`[data-dp-accent="rose"] { --border: #111111; }`, "unsupported selector: [data-dp-accent=\"rose\"]"],
+  ])("%s", (css, message) => {
+    // In every state: an error that waits for the right palette is a skip in the others.
+    expect(() => resolveTokens(css)).toThrow(message)
+  })
+
+  test("are ignored when no colour depends on them", () => {
+    const s = `@import "x.css"; @theme inline { --color-border: var(--border); }
+      @layer base { h1, h2 { letter-spacing: 0; } }
+      :root:dir(rtl), [dir="rtl"] { --dp-flip: -1; }
+      @keyframes a { 0%, 100% { opacity: 0; } }
+      :root { --border: #111111; }`
+    expect(resolveTokens(s)).toEqual({ "--border": [17, 17, 17, 1] })
+  })
+
+  test("a stylesheet with no dark palette is an error, not light measured twice", () => {
+    expect(() => readThemes(`:root { --border: #111111; }`)).toThrow(".dark block not found")
+  })
+})

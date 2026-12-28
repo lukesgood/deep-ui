@@ -3,8 +3,19 @@
  *
  * Shared by the two palette checkers, `check-contrast.mjs` and `check-palette.mjs`,
  * so they cannot disagree about what a token's value is. A second parser would be a
- * second place for "which block did that come from" to go wrong, and this one has
- * already gone wrong twice (see `readBlock` and `stripMedia`).
+ * second place for "which block did that come from" to go wrong.
+ *
+ * It answers the question the browser answers: given a state — dark, an accent, more
+ * contrast, paper, inside a stage — which declaration wins, and what does its `var()`
+ * come to? It follows only the shapes this stylesheet uses for colour:
+ *
+ *   selectors  `:root`, `.dark`, `:not(.dark)`, `[data-dp-accent="indigo"]`, any of
+ *              those joined into one compound, `.dp-stage` alone, and comma lists
+ *   at-rules   `@media (prefers-contrast: more)` and `@media print`, any number of each
+ *
+ * A colour token set anywhere else — another selector, another query, a `@layer`, a
+ * nested rule — throws. Skipping it would measure a palette the browser does not show.
+ * A rule that sets no colour token may have any shape; it is not read.
  *
  * Nothing here decides pass or fail. A token whose value it cannot read comes back
  * as `{ unparsed }`, and it is the checker's job to treat that as a failure.
@@ -41,66 +52,260 @@ export function over(fg, bg) {
 export const hex = (c) =>
   "#" + c.slice(0, 3).map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")
 
-/* ── tokens ───────────────────────────────────────────────────────────────── */
+/* ── parsing ──────────────────────────────────────────────────────────────── */
 
-/** Custom properties for one selector, merged across every block that declares it.
- *  A stylesheet may open `:root` more than once — the palette in one place, the
- *  stacking ladder in another — and reading only the first block would measure
- *  whichever one happened to come first. */
-export function readBlock(css, selector) {
-  const blocks = []
-  for (let i = css.indexOf(`${selector} {`); i !== -1; i = css.indexOf(`${selector} {`, i + 1)) {
-    // Brace-counted, not "the next `}` at column 0": inside an `@media` the block's
-    // own closing brace is indented, and stopping at the outer one would swallow
-    // every sibling rule after it — silently measuring the wrong palette.
-    let depth = 0
-    let end = -1
-    for (let j = css.indexOf("{", i); j < css.length; j++) {
-      if (css[j] === "{") depth++
-      else if (css[j] === "}" && --depth === 0) { end = j; break }
+/**
+ * @typedef {number[]} Color `[r, g, b, a]`, channels 0–255 and alpha 0–1.
+ * @typedef {{ dark?: boolean, accent?: "indigo", more?: boolean, print?: boolean, stage?: boolean }} State
+ * @typedef {{ name: string, value: string, important: boolean }} Declaration
+ * @typedef {{ prelude: string, declarations: Declaration[], children: Block[] }} Block
+ * @typedef {{ root: boolean, dark: boolean, accent?: string, stage: boolean }} Element
+ * @typedef {{ media: ("more" | "print")[], selectors: string[][], declarations: Declaration[] }} Rule
+ * @typedef {{ value: string | null, source: string }} Computed `value` is null when the
+ *   declaration came to nothing: a missing name or a cycle. `source` is what was written.
+ */
+
+/** Names that must hold a colour, so an unreadable value is worth reporting. */
+const COLOR_NAME =
+  /^--(dp-)?(background|foreground|card|popover|primary|secondary|muted|accent|destructive|border|input|ring|sidebar|chart|good|warn|bad|managed|aqua)/
+
+/** Comments out, strings kept: this file's prose is full of braces and apostrophes,
+ *  and a string may hold what looks like a comment. */
+const stripComments = (/** @type {string} */ css) =>
+  css.replace(/"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|\/\*[^]*?(?:\*\/|$)/g, (m) =>
+    m.startsWith("/*") ? " " : m
+  )
+
+/** @type {Record<string, string>} */
+const CLOSER = { "(": ")", "[": "]", "{": "}", '"': '"', "'": "'" }
+
+/** The index just past the group or string that opens at `start`.
+ *  @param {string} text @param {number} start @returns {number} */
+function skipGroup(text, start) {
+  const closer = CLOSER[text[start]]
+  const quoted = closer === text[start]
+  for (let i = start + 1; i < text.length; ) {
+    const c = text[i]
+    if (c === closer) return i + 1
+    if (c === "\\") i += 2
+    else if (quoted) i++
+    else if (c in CLOSER) i = skipGroup(text, i)
+    else if (")]}".includes(c)) break
+    else i++
+  }
+  throw new Error(`unterminated ${text.slice(start, start + 40).trim()} in tokens.css`)
+}
+
+/** Where `separator` occurs outside any group or string.
+ *  @param {string} text @param {string} separator */
+function splitTop(text, separator) {
+  const parts = []
+  let from = 0
+  for (let i = 0; i < text.length; ) {
+    if (text[i] === separator) {
+      parts.push(text.slice(from, i))
+      from = ++i
+    } else if (text[i] in CLOSER) i = skipGroup(text, i)
+    else i += text[i] === "\\" ? 2 : 1
+  }
+  return [...parts, text.slice(from)]
+}
+
+/** One block's custom properties and nested blocks. `body` excludes its own braces.
+ *  @param {string} prelude @param {string} body @returns {Block} */
+function parseBlock(prelude, body) {
+  /** @type {Block} */
+  const block = { prelude, declarations: [], children: [] }
+
+  const statement = (/** @type {string} */ text) => {
+    const m = text.match(/^\s*(--[\w-]+)\s*:([^]*)$/)
+    if (!m) return // an ordinary property, `@apply`, `@import`
+    const value = m[2].replace(/!\s*important\s*$/i, "")
+    block.declarations.push({
+      name: m[1], value: value.trim(), important: value.length !== m[2].length,
+    })
+  }
+
+  let from = 0
+  for (let i = 0; i < body.length; ) {
+    const c = body[i]
+    if (c === ";") {
+      statement(body.slice(from, i))
+      from = ++i
+    } else if (c === "{" && !/^\s*--[\w-]+\s*:/.test(body.slice(from, i))) {
+      const end = skipGroup(body, i)
+      block.children.push(parseBlock(body.slice(from, i).trim(), body.slice(i + 1, end - 1)))
+      from = i = end
+    } else if (c in CLOSER) i = skipGroup(body, i)
+    else if (")]}".includes(c)) throw new Error(`unbalanced ${c} in tokens.css`)
+    else i += c === "\\" ? 2 : 1
+  }
+  statement(body.slice(from)) // the last declaration may drop its semicolon
+  return block
+}
+
+/** @type {(block: Block) => boolean} */
+const setsColor = (block) =>
+  block.declarations.some((d) => COLOR_NAME.test(d.name)) || block.children.some(setsColor)
+
+/* ── cascade ──────────────────────────────────────────────────────────────── */
+
+/** Each simple selector it knows, and whether an element matches. All of them carry
+ *  the same specificity — a class, an attribute, a pseudo-class, and `:not()` taking
+ *  its argument's — so a compound's specificity is just how many it joins.
+ *  @type {Map<string, (el: Element) => boolean>} */
+const SIMPLE = new Map([
+  [":root", (el) => el.root],
+  [".dark", (el) => el.dark],
+  [":not(.dark)", (el) => !el.dark],
+  ['[data-dp-accent="indigo"]', (el) => el.accent === "indigo"],
+  [".dp-stage", (el) => el.stage],
+])
+
+/** The simple selectors in a compound, or null for a shape it does not know.
+ *  `.dp-stage` only stands alone: the stage is a descendant of the element carrying
+ *  the others, so `.dark.dp-stage` would match nothing and mean something else.
+ *  @param {string} selector */
+function parseSelector(selector) {
+  const parts = selector.match(/:not\([^)]*\)|\[[^\]]*\]|[.:][\w-]+|[^]/g) ?? []
+  const known = parts.length > 0 && parts.every((p) => SIMPLE.has(p))
+  return known && (parts.length === 1 || !parts.includes(".dp-stage")) ? parts : null
+}
+
+/** Keyed without whitespace, which a media query may or may not have.
+ *  @type {Map<string, "more" | "print">} */
+const MEDIA = new Map([
+  ["@media(prefers-contrast:more)", "more"],
+  ["@mediaprint", "print"],
+])
+
+/** Every rule it can follow, in source order. The unsupported shapes are refused here,
+ *  before any state is looked at, so an error cannot hide in a palette nobody asked for.
+ *  @param {string} css @returns {Rule[]} */
+function parseRules(css) {
+  /** @type {Rule[]} */
+  const rules = []
+
+  /** @param {Block} parent @param {Rule["media"]} media */
+  const collect = (parent, media) => {
+    for (const block of parent.children) {
+      const { prelude, declarations, children } = block
+      const colored = setsColor(block)
+
+      if (prelude.startsWith("@")) {
+        const query = MEDIA.get(prelude.toLowerCase().replace(/\s+/g, ""))
+        if (query) collect(block, [...media, query])
+        else if (colored) throw new Error(`unsupported at-rule: ${prelude}`)
+        continue
+      }
+
+      const nested = children.find(setsColor)
+      if (nested) {
+        const kind = nested.prelude.startsWith("@") ? "at-rule" : "selector"
+        throw new Error(`unsupported ${kind}: ${nested.prelude} (nested in ${prelude})`)
+      }
+
+      const selectors = []
+      for (const selector of splitTop(prelude, ",").map((s) => s.trim())) {
+        const parts = parseSelector(selector)
+        if (parts) selectors.push(parts)
+        else if (colored) throw new Error(`unsupported selector: ${selector}`)
+      }
+      rules.push({ media, selectors, declarations })
     }
-    if (end === -1) throw new Error(`unterminated ${selector} block in tokens.css`)
-    blocks.push(css.slice(i, end))
   }
-  if (!blocks.length) throw new Error(`${selector} block not found in tokens.css`)
-  const out = {}
-  for (const line of blocks.join("\n").split("\n")) {
-    const m = line.match(/^\s*(--[\w-]+)\s*:\s*([^;]+);/)
-    if (!m) continue
-    // Gradients, shadows and font stacks are not single colours; skip by shape.
-    if (/gradient|,/.test(m[2]) && !/^rgba?\(/i.test(m[2].trim())) continue
-    const color = parseColor(m[2])
-    if (color) out[m[1]] = color
-    else if (/^--(dp-)?(background|foreground|card|popover|primary|secondary|muted|accent|destructive|border|input|ring|sidebar|chart|good|warn|bad|managed|aqua)/.test(m[1]))
-      out[m[1]] = { unparsed: m[2].trim() }
-  }
-  return out
+
+  collect(parseBlock("", stripComments(css)), [])
+  return rules
 }
 
-/** The stylesheet region for one at-rule, or "" when it is not there.
- *  Brace-counted rather than regex-matched, because these blocks nest. */
-export function atRule(source, prelude) {
-  const start = source.indexOf(prelude)
-  if (start === -1) return ""
-  let depth = 0
-  for (let i = source.indexOf("{", start); i < source.length; i++) {
-    if (source[i] === "{") depth++
-    else if (source[i] === "}" && --depth === 0) return source.slice(start, i + 1)
-  }
-  throw new Error(`unterminated ${prelude} in tokens.css`)
+/** Replace each `var()` with what `lookup` gives, or its fallback; null if one has
+ *  neither, which makes the whole declaration invalid.
+ *  @param {string} text @param {(name: string) => string | null} lookup
+ *  @returns {string | null} */
+function substitute(text, lookup) {
+  const m = text.match(/(?<![\w-])var\(/i)
+  if (!m || m.index === undefined) return text
+  const open = m.index + m[0].length - 1
+  const end = skipGroup(text, open)
+  const [name, ...fallback] = splitTop(text.slice(open + 1, end - 1), ",")
+  const value =
+    lookup(name.trim()) ?? (fallback.length ? substitute(fallback.join(","), lookup) : null)
+  const rest = substitute(text.slice(end), lookup)
+  // Spaced, because substitution joins tokens and not text: `var(--a)var(--b)` must
+  // not paste two halves into one hex colour.
+  return value === null || rest === null ? null : `${text.slice(0, m.index)} ${value} ${rest}`
 }
 
-/** Every `@media` region removed, so the base palette is read on its own.
+/** One element's computed custom properties, on top of what it inherits.
+ *  @param {Rule[]} rules already filtered to the media that apply
+ *  @param {Element} el @param {Map<string, Computed>} inherited */
+function computeStyle(rules, el, inherited) {
+  const matched = rules.flatMap(({ selectors, declarations }) => {
+    const hits = selectors.filter((parts) => parts.every((p) => SIMPLE.get(p)?.(el)))
+    const specificity = Math.max(...hits.map((parts) => parts.length))
+    return hits.length ? declarations.map((d) => ({ ...d, specificity })) : []
+  })
+  // The sort is stable, so source order settles what these two leave tied.
+  matched.sort((a, b) => +a.important - +b.important || a.specificity - b.specificity)
+  const own = new Map(matched.map((d) => [d.name, d.value]))
+
+  const refs = (/** @type {string} */ name) =>
+    [...(own.get(name) ?? "").matchAll(/(?<![\w-])var\(\s*(--[\w-]+)/gi)].map((m) => m[1])
+
+  // Asked of every name, rather than noticed when resolving comes back round: a name
+  // that merely points at a cycle may still use its fallback, a member may not.
+  const isCyclic = (/** @type {string} */ name) => {
+    const seen = new Set(refs(name))
+    for (const ref of seen) for (const next of refs(ref)) seen.add(next)
+    return seen.has(name)
+  }
+
+  const computed = new Map(inherited)
+  const done = new Set()
+  /** @param {string} name @returns {string | null} */
+  const resolve = (name) => {
+    const source = own.get(name)
+    if (source !== undefined && !done.has(name)) {
+      done.add(name)
+      const value = isCyclic(name) ? null : substitute(source, resolve)
+      computed.set(name, { value: value === null ? null : value.trim(), source })
+    }
+    return computed.get(name)?.value ?? null
+  }
+  for (const name of own.keys()) resolve(name)
+  return computed
+}
+
+/** The colour tokens an element sees in one state: `<html>`, or with `stage` a
+ *  `.dp-stage` somewhere inside it.
  *
- *  Without this the print block's `.dark { --background: #ffffff }` merges into the
- *  dark theme and the whole dark palette measures against paper. Conditional
- *  palettes are real palettes and get measured — but as themes of their own, below,
- *  not folded into the one they override. */
-export function stripMedia(source) {
-  let out = source
-  for (let i = out.indexOf("@media"); i !== -1; i = out.indexOf("@media")) {
-    const region = atRule(out.slice(i), "@media")
-    out = out.slice(0, i) + out.slice(i + region.length)
+ *  The stage is computed as a second element, not as one more rule on the first. It
+ *  inherits the root's finished values, so anything it declares wins however specific
+ *  the root's selector was, and a `var()` the root declared keeps the root's answer.
+ *
+ *  @param {string} css @param {State} [state]
+ *  @returns {Record<string, Color | { unparsed: string }>} */
+export function resolveTokens(css, state = {}) {
+  const rules = parseRules(css).filter((r) => r.media.every((m) => state[m]))
+  let computed = computeStyle(
+    rules,
+    { root: true, dark: !!state.dark, accent: state.accent, stage: false },
+    new Map()
+  )
+  if (state.stage) {
+    computed = computeStyle(rules, { root: false, dark: false, stage: true }, computed)
+  }
+
+  /** @type {Record<string, Color | { unparsed: string }>} */
+  const out = {}
+  for (const [name, { value, source }] of computed) {
+    // Gradients, shadows and font stacks are not single colours; skip by shape.
+    if (value !== null && /gradient|,/.test(value) && !/^rgba?\(/i.test(value)) continue
+    const color = value === null ? null : parseColor(value)
+    if (color) out[name] = color
+    // Never an empty string: the checkers ask `token.unparsed`, and "" would say no.
+    else if (COLOR_NAME.test(name)) out[name] = { unparsed: (value ?? source) || "(empty)" }
   }
   return out
 }
@@ -111,20 +316,30 @@ export function stripMedia(source) {
  *  A conditional palette inherits everything it does not restate, so it is measured
  *  as the base with the overrides applied — the same thing the browser computes.
  *  `@media print` is left out on purpose: it is a paper palette, and measuring it
- *  against screen rules would only produce noise. */
+ *  against screen rules would only produce noise.
+ *
+ *  @param {string} [css]
+ *  @returns {[string, ReturnType<typeof resolveTokens>][]} */
 export function readThemes(css = readFileSync(TOKENS, "utf8")) {
-  const base = stripMedia(css)
-  const light = readBlock(base, ":root")
-  const dark = readBlock(base, ".dark")
+  const rules = parseRules(css)
+  // Without its block, dark would resolve to light and pass every check twice over.
+  for (const selector of [":root", ".dark"]) {
+    const found = rules.some(
+      (r) => !r.media.length && r.selectors.some((s) => s.length === 1 && s[0] === selector)
+    )
+    if (!found) throw new Error(`${selector} block not found in tokens.css`)
+  }
 
-  const variant = (region, ground, selector) =>
-    region ? { ...ground, ...readBlock(region, selector) } : null
-
-  const moreContrast = atRule(css, "@media (prefers-contrast: more)")
-  return [
-    ["light", light],
-    ["dark", dark],
-    ["light, prefers-contrast: more", variant(moreContrast, light, ":root")],
-    ["dark, prefers-contrast: more", variant(moreContrast, dark, ".dark")],
-  ].filter(([, T]) => T)
+  /** @type {[string, ReturnType<typeof resolveTokens>][]} */
+  const themes = [
+    ["light", resolveTokens(css)],
+    ["dark", resolveTokens(css, { dark: true })],
+  ]
+  if (rules.some((r) => r.media.includes("more"))) {
+    themes.push(
+      ["light, prefers-contrast: more", resolveTokens(css, { more: true })],
+      ["dark, prefers-contrast: more", resolveTokens(css, { dark: true, more: true })]
+    )
+  }
+  return themes
 }
