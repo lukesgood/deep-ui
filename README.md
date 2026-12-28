@@ -26,8 +26,10 @@ The `dp` in `--dp-*` and `.dp-*` is this system's name, not that one's.
 |---|---|
 | ![Tokens, light theme](docs/gallery-light.jpg) | ![Tokens, dark theme](docs/gallery-dark.jpg) |
 | ![Form controls](docs/gallery-forms.jpg) | ![An assistant panel](docs/gallery-assistant.jpg) |
+| ![The overview template, its heading and menu on the navy stage](docs/gallery-stage.jpg) | |
 
-The first two are the same page — the theme is one class on `<html>`.
+The first two are the same page — the theme is one class on `<html>`. The last is a whole
+screen from [`templates/`](#templates), on [the stage](#the-stage).
 
 ---
 
