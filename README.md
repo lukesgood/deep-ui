@@ -272,8 +272,7 @@ lightness. Raising *everything* would flatten the difference between a heading a
 and that difference is information too.
 
 These are measured, not asserted — `check:contrast` merges the override onto each theme
-the way the browser does and runs the full suite again, which is why the pair count is 464
-and not 232.
+the way the browser does and runs the full suite again, which doubles the pair count.
 
 **Print.** A data app gets printed: somebody wants the table on paper, or a PDF of it for
 somebody who will not log in. Left alone, the sidebar prints as a grey column down the
@@ -558,18 +557,20 @@ imports it, so it is one edit in one file.
 ## Accessibility
 
 **What the palette guarantees.** Every foreground/background pair the tokens can produce
-was measured, in both themes, against all four surfaces (`--card`, `--background`,
+was measured, in every theme, against all four surfaces (`--card`, `--background`,
 `--muted`, `--sidebar`) and against each colour's own 10% tint — the combination a tinted
 button or an inline error actually renders:
 
 - text tokens clear **4.5:1** (WCAG 2.1 AA, normal text)
 - the solid status step, the chart ramp and the focus ring clear **3:1** (AA non-text)
 
-Four palettes are measured, not two: light, dark, and each one again as the browser
-computes it under `prefers-contrast: more`. A conditional palette that quietly regressed
-would otherwise be the least likely thing in the system to be noticed.
+Eight palettes are measured, not two: light and dark, under the default accent and under
+indigo, and each of those again as the browser computes it under `prefers-contrast: more`.
+A conditional palette that quietly regressed would otherwise be the least likely thing in
+the system to be noticed. The inside of the navy stage is measured as four more, on its own
+two grounds and without the chart ramp, which does not belong there.
 
-That is 464 pairs, and they all pass. Several light-theme values are darker than a stock
+That is 1248 pairs, and they all pass. Several light-theme values are darker than a stock
 shadcn palette for exactly this reason.
 
 This is not a claim you have to take on trust, and it is not a claim that rots:
@@ -590,7 +591,7 @@ outside what 1.4.11 asks for.
 
 **The chart ramp is measured for colour-blind readers too.** Contrast says a series can be
 seen; it does not say two series can be told apart. `check:palette` simulates protanopia,
-deuteranopia and tritanopia (Machado et al. 2009, at full severity) over the same four
+deuteranopia and tritanopia (Machado et al. 2009, at full severity) over the same eight
 palettes, and asks of the ramp in its slot order:
 
 - neighbouring series stay **ΔE 8** apart in OKLab under every simulation — 6 to 8 is a
@@ -730,7 +731,7 @@ npm run check        # everything below, which is exactly what CI runs
 ```bash
 npm run typecheck       # the template and the tests
 npm run lint            # jsx-a11y and react-hooks; not a style tool
-npm test                # 239 tests — every component mounts, plus the behaviour above
+npm test                # 289 tests — every component mounts, plus the behaviour above
 npm run verify:tests    # breaks the code on purpose; the tests have to notice
 npm run check:tokens    # no literal colours, no raw z-index, no untranslatable labels
 npm run check:portable  # src/ imports nothing a copy would not have

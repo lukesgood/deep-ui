@@ -113,6 +113,17 @@ your own copy, not just what moved in this repo.
   it, so the print block's `.dark { --background: #ffffff }` folded into the dark theme
   and measured the whole dark palette against paper; block boundaries are brace-counted
   now rather than "the next `}` at the start of a line".
+- **`check:contrast` measures eight palettes and the stage.** The four palettes are
+  measured again under the indigo accent, and the inside of `.dp-stage` is four more:
+  light and dark, at each contrast. 464 pairs became 1248. `check:palette` measures the
+  ramp on the indigo grounds too. The parser follows the cascade now — selector lists,
+  specificity, source order, `var()` — and throws on a colour set somewhere it cannot
+  follow.
+  **In your copy:** nothing; the checkers never leave this repo.
+- **An `info` toast takes its icon colour from `--dp-accent`** instead of `--dp-aqua`, so
+  it follows the accent. The colour is the same under the default one.
+  **In your copy:** re-copy `lib/toast.tsx` together with `tokens.css`; without the new
+  token the icon loses its colour.
 - `leading-none` on labels and titles became `leading-tight`. A line-height of exactly
   1 leaves no room for the marks Thai, Vietnamese and Devanagari put above and below
   the line, and clips them.
@@ -122,6 +133,29 @@ your own copy, not just what moved in this repo.
   `max-w-(--available-width)` so it fits a narrow viewport.
 
 ### Added
+
+- **The stage** — `.dp-stage`, a navy ground for navigation and page headings. Inside it
+  the existing tokens take values that work on navy, so a `Button`, a `Badge` or an
+  `Input` stands on it unchanged. It is the same under every accent, raises its borders
+  under `prefers-contrast: more`, and prints as dark ink on white. Keep charts and white
+  work areas out of it. Nothing changes on a screen that does not use the class.
+  **In your copy:** re-copy `styles/tokens.css`. If you edited yours, take `--dp-stage`
+  and `--dp-stage-raised` in `:root`, `.dark` and the print block, and every `.dp-stage`
+  rule. The base rule has to stay above the contrast and print blocks: they tie on
+  specificity, so the later one wins.
+- **`<Sidebar tone="stage">`** puts the sidebar on the stage in all three of its forms:
+  the panel, `collapsible="none"`, and the mobile sheet, which `className` never
+  reaches. Not supported together with `variant="inset"`. The default is unchanged.
+  **In your copy:** re-copy `components/ui/sidebar.tsx`, after `tokens.css`.
+- **An indigo accent**, with `<html data-dp-accent="indigo">`. It works with or without
+  `.dark`, which has to be on `<html>` as well. Without the attribute nothing changes.
+  Three tokens come with it: `--dp-accent` is whichever accent is in force, where
+  `--dp-aqua` stays the one colour it names, and `--dp-done` and `--dp-idle` mark
+  finished and not started. Those two are for shapes, not text.
+  **In your copy:** re-copy `styles/tokens.css`. If you edited yours, take the three
+  tokens in `:root` and `.dark`, the two `[data-dp-accent="indigo"]` blocks, and the
+  indigo selectors added to the contrast and print blocks — without those, the accent
+  outweighs both.
 
 - **`scripts/check-palette.mjs`** (`npm run check:palette`) — the chart ramp, measured
   the way a colour-blind reader sees it. The README said the five series are at least 53

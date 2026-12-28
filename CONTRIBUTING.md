@@ -139,14 +139,15 @@ npm run check:palette -- --verbose    # every measurement, plus all pairs and st
 npm run check:selectors               # rules in tokens.css that point at nothing
 ```
 
-It reads the real values out of `src/styles/tokens.css` and measures 464 pairs across
-four palettes — every text token against all four surfaces and against its own 10%
+It reads the real values out of `src/styles/tokens.css` and measures 1248 pairs across
+eight palettes and the stage — every text token against all four surfaces and against its own 10%
 tint, every foreground on the fill it sits on, and the solid status step, chart ramp
 and focus ring at 3:1.
 
-Four palettes, not two, because `@media (prefers-contrast: more)` is a palette. It is
-merged onto the theme it overrides exactly the way the browser computes it, then
-measured whole. Conditional palettes are the ones nobody looks at, so they are the
+Eight palettes, not two, because an accent is a palette and so is
+`@media (prefers-contrast: more)`. Each is merged onto the theme it overrides exactly the
+way the browser computes it, then measured whole. The inside of `.dp-stage` is four more,
+light and dark at each contrast, on its own two grounds and without the chart ramp. Conditional palettes are the ones nobody looks at, so they are the
 ones most worth checking. `@media print` is excluded from this deliberately: it is a
 paper palette, and measuring it against screen rules would only produce noise.
 
