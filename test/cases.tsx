@@ -37,6 +37,7 @@ import { EmptyState, ErrorBox } from "@/components/ui/error-box"
 import { Field, FieldControl, FieldDescription, FieldError, FieldLabel, Fieldset, FieldsetLegend, Form } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { ListDetail, ListDetailItem, ListDetailList, ListDetailPane } from "@/components/ui/list-detail"
 import { Markdown } from "@/components/ui/markdown"
 import { Menubar } from "@/components/ui/menubar"
 import { Meter, MeterLabel, MeterTrack, MeterValue } from "@/components/ui/meter"
@@ -217,6 +218,15 @@ export const CASES: Record<string, React.ReactNode> = {
   ),
   input: <Input aria-label="Input" />,
   label: <Label htmlFor="x">Label</Label>,
+  "list-detail": (
+    <ListDetail selected="a" onSelectedChange={() => {}}>
+      <ListDetailList label="Items">
+        <ListDetailItem value="a">Alpha</ListDetailItem>
+        <ListDetailItem value="b" render={<a href="#b" />}>Beta</ListDetailItem>
+      </ListDetailList>
+      <ListDetailPane label="Details" empty="Choose an item">Text</ListDetailPane>
+    </ListDetail>
+  ),
   markdown: <Markdown text={"# H\n\n- a\n\n`code` **b** *c* [1]"} citations citationHref={(n) => `#c-${n}`} />,
   menubar: <Menubar><Button>File</Button></Menubar>,
   meter: (

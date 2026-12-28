@@ -42,6 +42,8 @@ export const DEFAULT_STRINGS = {
 
   "dialog.close": "Close",
 
+  "listDetail.back": "Back to the list",
+
   "numberField.decrement": "Decrease",
   "numberField.increment": "Increase",
 
