@@ -31,7 +31,10 @@ function useListDetail() {
   return context
 }
 
-const POPUP = "dialog, [role=dialog], [role=alertdialog], [role=menu], [role=listbox]"
+/** By role, and by the portal Base UI renders into: the box around the options of a
+ *  `Select` takes the focus too, and it has no role that says what it is. */
+const PORTAL = "[data-base-ui-portal]"
+const POPUP = `${PORTAL}, dialog, [role=dialog], [role=alertdialog], [role=menu], [role=listbox]`
 
 /** The popup an element is in, if it is one in front of `region`. A dialog that has the
  *  whole list and detail inside it is their page. */
@@ -40,26 +43,36 @@ function popupOver(region: Element | null, element: Element | null) {
   return popup && !popup.contains(region) ? popup : null
 }
 
-/** Calls `move` once the reader is out of the popup that holds the focus: at once if
- *  there is none, or if it is already closing. Taking the focus out of an open dialog
- *  would leave them typing into a page they cannot see. Returns a way to call it off. */
-function afterPopup(popup: Element | null, move: () => void) {
-  const isOpen = () => popup !== null && popup.isConnected && popup.matches("[data-open], [open]")
-  if (!isOpen()) {
+/** Looks for proof that a popup is closing, and takes one without any to be open: not
+ *  every popup says that it is, the list inside a `Select` for one. */
+function isOpen(popup: Element) {
+  if (!popup.isConnected) return false
+  // A portal says nothing itself; the popup directly inside it does.
+  if (popup.matches(PORTAL)) return ![...popup.children].some((child) => child.matches("[data-closed]"))
+  return !popup.closest("[data-closed], dialog:not([open])")
+}
+
+/** Calls `move` once the reader is out of `popups`, the ones they went into: at once if
+ *  all are closed or closing. Taking the focus out of an open dialog would leave them
+ *  typing into a page they cannot see. Returns a way to call it off. */
+function afterPopups(popups: ReadonlySet<Element>, move: () => void) {
+  const inside = () => [...popups].some(isOpen)
+  if (!inside()) {
     move()
     return undefined
   }
   const observer = new MutationObserver(() => {
-    if (isOpen()) return
+    if (inside()) return
     observer.disconnect()
     const focused = document.activeElement
-    // Unless it has gone somewhere in the meantime.
-    if (!focused || focused === document.body || popup?.contains(focused)) move()
+    // Unless the reader has gone back to the page in the meantime.
+    if (!focused || focused === document.body || [...popups].some((p) => p.contains(focused))) move()
   })
+  // `childList` is for a popup that is taken away without closing first.
   observer.observe(document.body, {
     subtree: true,
     childList: true,
-    attributeFilter: ["data-open", "open"],
+    attributeFilter: ["data-closed", "open"],
   })
   return () => observer.disconnect()
 }
@@ -95,6 +108,9 @@ function ListDetail({
   /** Where the reader last was in the page itself. A dialog or a menu takes the focus,
    *  but its reader is still at the control that opened it. */
   const place = React.useRef<Element | null>(null)
+  /** The popups the reader went into from there. All of them and not only the last: a
+   *  list closes on top of a dialog that stays open. */
+  const popups = React.useRef(new Set<Element>())
   const leftWithPlace = React.useRef<HTMLElement | null>(null)
   const callOff = React.useRef<(() => void) | undefined>(undefined)
   const before = React.useRef({ selected, isMobile })
@@ -162,8 +178,7 @@ function ListDetail({
     const onNothing = selected === null && (focused === null || focused === document.body)
     if (!(wasAskedFor || lostPlace || onNothing)) return
 
-    const popup = popupOver(list.current ?? pane.current, focused)
-    callOff.current = afterPopup(popup, () => {
+    callOff.current = afterPopups(popups.current, () => {
       if (selected !== null) {
         const opened = pane.current
         opened?.focus()
@@ -180,9 +195,16 @@ function ListDetail({
   })
 
   React.useEffect(() => {
+    const entered = popups.current
     const remember = () => {
       const focused = document.activeElement
-      if (!popupOver(list.current ?? pane.current, focused)) place.current = focused
+      const popup = popupOver(list.current ?? pane.current, focused)
+      if (popup) {
+        entered.add(popup)
+        return
+      }
+      place.current = focused
+      entered.clear()
     }
     remember()
     document.addEventListener("focusin", remember)

@@ -4,6 +4,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 import { ListDetail, ListDetailItem, ListDetailList, ListDetailPane } from "@/components/ui/list-detail"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ConfirmProvider, useConfirm } from "@/lib/confirm"
 
 /** Unlike the stubs in the other files this one also tells whoever is listening, so a
@@ -317,7 +319,7 @@ test("a detail that closes behind an open dialog waits for the reader to leave i
     <>
       <Example selected={selected} onSelectedChange={() => {}} />
       {dialog !== "none" && (
-        <div role="dialog" data-open={dialog === "open" ? "" : undefined}><input aria-label="Name" /></div>
+        <div role="dialog" data-closed={dialog === "closing" ? "" : undefined}><input aria-label="Name" /></div>
       )}
     </>
   )
@@ -334,12 +336,63 @@ test("a detail that closes behind an open dialog waits for the reader to leave i
   }
 })
 
+test("a list open on top of a dialog does not end the wait when it closes", async () => {
+  setViewport(true)
+  const page = (selected: string | null, dialog: boolean, list: boolean) => (
+    <>
+      <Example selected={selected} onSelectedChange={() => {}} />
+      <Dialog open={dialog}>
+        <DialogContent>
+          <DialogTitle>Move</DialogTitle>
+          <Select open={list} items={{ x: "Here", y: "There" }} defaultValue="x">
+            <SelectTrigger aria-label="Where"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="x">Here</SelectItem><SelectItem value="y">There</SelectItem></SelectContent>
+          </Select>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+  const settle = () => act(() => new Promise((done) => setTimeout(done, 100)))
+  const { rerender } = render(page("b", false, false))
+  screen.getByLabelText("Note").focus()
+  rerender(page("b", true, false))
+  await settle()
+  expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true)
+  rerender(page("b", true, true))
+  await settle()
+  // With a mouse the focus passes through the box around the options, which has no role
+  // to tell that it is a popup.
+  document.querySelector<HTMLElement>('[data-slot="select-content"]')!.focus()
+  const option = screen.getByRole("option", { name: "There" })
+  option.focus()
+
+  // Recorded, because a modal dialog may pull the focus back before anyone looks.
+  const visited: string[] = []
+  const record = (event: FocusEvent) => visited.push((event.target as Element).textContent)
+  document.addEventListener("focusin", record)
+
+  rerender(page(null, true, true))
+  await settle()
+  expect(visited).toEqual([])
+  expect(document.activeElement).toBe(option)
+
+  // The list is gone, and the dialog it was opened from is not.
+  rerender(page(null, true, false))
+  await settle()
+  expect(visited).not.toContain("Beta")
+  document.removeEventListener("focusin", record)
+
+  rerender(page(null, false, false))
+  await settle()
+  expect(document.activeElement).toBe(button("Beta"))
+})
+
 test("a dialog opened from elsewhere in the page keeps its own way back", async () => {
   setViewport(true)
   const page = (selected: string | null, isOpen: boolean) => (
     <>
       <Example selected={selected} onSelectedChange={() => {}} />
-      <div role="dialog" data-open={isOpen ? "" : undefined}><input aria-label="Name" /></div>
+      <div role="dialog" data-closed={isOpen ? undefined : ""}><input aria-label="Name" /></div>
     </>
   )
   const { rerender } = render(page("b", true))
@@ -354,7 +407,7 @@ test("a dialog opened from elsewhere in the page keeps its own way back", async 
 
 test("inside a dialog of its own, focus moves as on a page", () => {
   setViewport(true)
-  render(<div role="dialog" data-open=""><Example /></div>)
+  render(<div role="dialog"><Example /></div>)
   // Safari does not focus a button that is clicked, so the focus is still up here.
   screen.getByLabelText("Search the site").focus()
   fireEvent.click(button("Beta"))
