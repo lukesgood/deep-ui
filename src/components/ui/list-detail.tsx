@@ -31,6 +31,39 @@ function useListDetail() {
   return context
 }
 
+const POPUP = "dialog, [role=dialog], [role=alertdialog], [role=menu], [role=listbox]"
+
+/** The popup an element is in, if it is one in front of `region`. A dialog that has the
+ *  whole list and detail inside it is their page. */
+function popupOver(region: Element | null, element: Element | null) {
+  const popup = element?.closest(POPUP)
+  return popup && !popup.contains(region) ? popup : null
+}
+
+/** Calls `move` once the reader is out of the popup that holds the focus: at once if
+ *  there is none, or if it is already closing. Taking the focus out of an open dialog
+ *  would leave them typing into a page they cannot see. Returns a way to call it off. */
+function afterPopup(popup: Element | null, move: () => void) {
+  const isOpen = () => popup !== null && popup.isConnected && popup.matches("[data-open], [open]")
+  if (!isOpen()) {
+    move()
+    return undefined
+  }
+  const observer = new MutationObserver(() => {
+    if (isOpen()) return
+    observer.disconnect()
+    const focused = document.activeElement
+    // Unless it has gone somewhere in the meantime.
+    if (!focused || focused === document.body || popup?.contains(focused)) move()
+  })
+  observer.observe(document.body, {
+    subtree: true,
+    childList: true,
+    attributeFilter: ["data-open", "open"],
+  })
+  return () => observer.disconnect()
+}
+
 /** A list beside the detail of one of its items. On a narrow screen there is room for
  *  one of them, so the detail takes the list's place and brings a way back.
  *
@@ -59,19 +92,23 @@ function ListDetail({
   const pane = React.useRef<HTMLElement | null>(null)
   const items = React.useRef(new Map<string, HTMLElement>())
   const asked = React.useRef<{ next: string | null } | null>(null)
-  const leftWithFocus = React.useRef<HTMLElement | null>(null)
+  /** Where the reader last was in the page itself. A dialog or a menu takes the focus,
+   *  but its reader is still at the control that opened it. */
+  const place = React.useRef<Element | null>(null)
+  const leftWithPlace = React.useRef<HTMLElement | null>(null)
+  const callOff = React.useRef<(() => void) | undefined>(undefined)
   const before = React.useRef({ selected, isMobile })
 
   /** React detaches a ref while the element is still in the document, which makes this
-   *  the last moment to see that the focus is inside something about to disappear. */
+   *  the last moment to see that the reader's place is inside it. */
   const attach = React.useCallback(
     (region: React.RefObject<HTMLElement | null>, element: HTMLElement) => {
       region.current = element
       // Not leaving after all: the same element, given another ref.
-      if (leftWithFocus.current === element) leftWithFocus.current = null
+      if (leftWithPlace.current === element) leftWithPlace.current = null
       return () => {
         region.current = null
-        if (element.contains(document.activeElement)) leftWithFocus.current = element
+        if (element.contains(place.current)) leftWithPlace.current = element
       }
     },
     []
@@ -98,37 +135,62 @@ function ListDetail({
   /** Where the one replaces the other, focus goes along: it would otherwise be left on
    *  a control that is gone, and a screen reader would say nothing about the change.
    *
-   *  Only when the reader caused it, though. Either they asked for exactly this, or the
-   *  focus was inside what went away, which is how the browser's own back button looks
-   *  from here. A selection that arrives with the page or from elsewhere in the app,
-   *  and a phone turned on its side, move nothing.
+   *  Only when the reader caused it, though. Either they asked for exactly this, or their
+   *  place was inside what went away: that is how the browser's own back button looks
+   *  from here, and a "Delete" confirmed in a dialog. A selection that arrives with the
+   *  page or from elsewhere in the app, and a phone turned on its side, move nothing.
+   *
+   *  A detail that closes also takes focus that is on nothing at all. One that opens
+   *  does not: that is what arriving at an address looks like.
    *
    *  No dependency list, so that a region removed for another reason is forgotten. */
   React.useLayoutEffect(() => {
     const was = before.current
-    const lostFocus = leftWithFocus.current !== null
+    const lostPlace = leftWithPlace.current !== null
     before.current = { selected, isMobile }
-    leftWithFocus.current = null
+    leftWithPlace.current = null
     // An unanswered request stays: the app may be asking in a dialog.
     if (was.selected === selected && was.isMobile === isMobile) return
 
     const wasAskedFor = asked.current !== null && asked.current.next === selected
     asked.current = null
-    if (!was.isMobile || !isMobile || !(wasAskedFor || lostFocus)) return
+    callOff.current?.()
+    callOff.current = undefined
+    if (!was.isMobile || !isMobile) return
 
-    if (selected !== null) {
-      const opened = pane.current
-      opened?.focus()
-      // The page keeps the scroll position of the list, and focus alone does not bring
-      // the top of a long detail back into view.
-      if (opened && opened.getBoundingClientRect().top < 0) opened.scrollIntoView()
-      return
-    }
-    const item = was.selected === null ? undefined : items.current.get(was.selected)
-    item?.focus()
-    // Gone from the list, or there and not focusable.
-    if (!item || document.activeElement !== item) list.current?.focus()
+    const focused = document.activeElement
+    const onNothing = selected === null && (focused === null || focused === document.body)
+    if (!(wasAskedFor || lostPlace || onNothing)) return
+
+    const popup = popupOver(list.current ?? pane.current, focused)
+    callOff.current = afterPopup(popup, () => {
+      if (selected !== null) {
+        const opened = pane.current
+        opened?.focus()
+        // The page keeps the scroll position of the list, and focus alone does not
+        // bring the top of a long detail back into view.
+        if (opened && opened.getBoundingClientRect().top < 0) opened.scrollIntoView()
+        return
+      }
+      const item = was.selected === null ? undefined : items.current.get(was.selected)
+      item?.focus()
+      // Gone from the list, or there and not focusable.
+      if (!item || document.activeElement !== item) list.current?.focus()
+    })
   })
+
+  React.useEffect(() => {
+    const remember = () => {
+      const focused = document.activeElement
+      if (!popupOver(list.current ?? pane.current, focused)) place.current = focused
+    }
+    remember()
+    document.addEventListener("focusin", remember)
+    return () => {
+      document.removeEventListener("focusin", remember)
+      callOff.current?.()
+    }
+  }, [])
 
   const context = React.useMemo(
     () => ({ selected, isMobile, onSelectedChange, noteRequest, listRef, paneRef, registerItem }),
@@ -213,7 +275,6 @@ function ListDetailItem({
     : {
         type: "button",
         onClick: () => {
-          if (isSelected) return
           noteRequest(value)
           onSelectedChange(value)
         },
@@ -246,7 +307,11 @@ function ListDetailItem({
  *  Going back on a narrow screen unmounts what is inside, and with it anything typed
  *  and not saved. Keeping that is the app's part: hold the draft outside the pane, or
  *  refuse the change. Crossing the breakpoint is safe, because the contents keep their
- *  place in the tree in both layouts. */
+ *  place in the tree in both layouts.
+ *
+ *  Put `key={selected}` on the contents. They keep that same place from one item to the
+ *  next as well, so without a key a field that holds its own value shows the draft
+ *  written for A under B. */
 function ListDetailPane({
   label,
   empty,

@@ -243,7 +243,7 @@ const CASES = [
     test: "on a narrow screen focus follows the reader in and back out",
     file: "src/components/ui/list-detail.tsx",
     breaks: "the way back to the chosen item — focus lands on the list as a whole",
-    from: "    item?.focus()\n",
+    from: "      item?.focus()\n",
     to: "",
   },
   {

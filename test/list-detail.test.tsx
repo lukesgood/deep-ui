@@ -1,9 +1,10 @@
 import * as React from "react"
 import { renderToString } from "react-dom/server"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 
 import { ListDetail, ListDetailItem, ListDetailList, ListDetailPane } from "@/components/ui/list-detail"
+import { ConfirmProvider, useConfirm } from "@/lib/confirm"
 
 /** Unlike the stubs in the other files this one also tells whoever is listening, so a
  *  test can turn the phone on its side with the component already on the screen. */
@@ -93,13 +94,31 @@ test("choosing is the app's decision", () => {
   expect(button("Beta").hasAttribute("aria-current")).toBe(false)
 })
 
-test("the item already open is not asked for again", () => {
+test("going back to the open item before the app has answered is still a choice", () => {
   setViewport(false)
   const ask = vi.fn()
   render(<Example selected="a" onSelectedChange={ask} />)
+  fireEvent.click(button("Beta"))
   fireEvent.click(button("Alpha"))
-  // An app that guards a draft would answer this with "discard your changes?".
-  expect(ask).not.toHaveBeenCalled()
+  expect(ask.mock.calls).toEqual([["b"], ["a"]])
+})
+
+test("a click that came to nothing on a wide screen moves no focus later", () => {
+  setViewport(false)
+  const props = { onSelectedChange: () => {} }
+  for (const [name, later] of [["Alpha", "a"], ["Beta", "b"]]) {
+    const { rerender, unmount } = render(<Example selected="a" {...props} />)
+    const search = screen.getByLabelText("Search the site")
+    fireEvent.click(button(name))
+    search.focus()
+    act(() => setViewport(true))
+    rerender(<Example selected={null} {...props} />)
+    expect(document.activeElement).toBe(search)
+    rerender(<Example selected={later} {...props} />)
+    expect(document.activeElement).toBe(search)
+    unmount()
+    setViewport(false)
+  }
 })
 
 test("a link item navigates by itself", () => {
@@ -176,6 +195,15 @@ test("on a narrow screen focus follows the reader in and back out", () => {
   expect(document.activeElement).toBe(button("Beta"))
 })
 
+test("and does so in StrictMode, which attaches everything twice", () => {
+  setViewport(true)
+  render(<React.StrictMode><Example /></React.StrictMode>)
+  fireEvent.click(button("Beta"))
+  expect(document.activeElement).toBe(region("Details"))
+  fireEvent.click(button("Back to the list"))
+  expect(document.activeElement).toBe(button("Beta"))
+})
+
 test("going back to an item that is gone lands on the list", () => {
   setViewport(true)
   render(<Example removeOnBack />)
@@ -224,6 +252,123 @@ test("a refused way back keeps focus in the detail", () => {
   fireEvent.click(back)
   expect(ask).toHaveBeenCalledWith(null)
   expect(document.activeElement).toBe(back)
+})
+
+/** An app that asks before every move, and closes in the same breath as the answer: the
+ *  focus is still in the dialog, which is on its way out. */
+function Guarded({ initial = null }: { initial?: string | null }) {
+  const confirm = useConfirm()
+  const [selected, setSelected] = React.useState(initial)
+  const [removed, setRemoved] = React.useState(false)
+  const guarded = async (next: string | null, remove = false) => {
+    if (!(await confirm({ title: "Sure?" }))) return
+    if (remove) setRemoved(true)
+    setSelected(next)
+  }
+  return (
+    <ListDetail selected={selected} onSelectedChange={(next) => guarded(next)}>
+      <ListDetailList label="Items">
+        <ListDetailItem value="a">Alpha</ListDetailItem>
+        {!removed && <ListDetailItem value="b">Beta</ListDetailItem>}
+      </ListDetailList>
+      <ListDetailPane label="Details">
+        <button type="button" onClick={() => guarded(null, true)}>Delete</button>
+      </ListDetailPane>
+    </ListDetail>
+  )
+}
+
+/** Presses a control, says yes, and waits for the dialog to be gone altogether. */
+async function pressAndConfirm(name: string) {
+  const control = button(name)
+  control.focus()
+  fireEvent.click(control)
+  const yes = await screen.findByRole("button", { name: "Confirm" })
+  await waitFor(() => expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true))
+  yes.focus()
+  fireEvent.click(yes)
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  // The dialog gives the focus back a moment after it has closed.
+  await act(() => new Promise((done) => setTimeout(done, 50)))
+}
+
+for (const [mode, Wrapper] of [["", React.Fragment], [" in StrictMode", React.StrictMode]] as const) {
+  test(`deleting the open item from a dialog lands on the list${mode}`, async () => {
+    setViewport(true)
+    render(<Wrapper><ConfirmProvider><Guarded initial="b" /></ConfirmProvider></Wrapper>)
+    await pressAndConfirm("Delete")
+    expect(screen.queryByRole("button", { name: "Beta" })).toBeNull()
+    expect(document.activeElement).toBe(region("Items"))
+  })
+}
+
+test("choosing and going back through a dialog move focus as usual", async () => {
+  setViewport(true)
+  render(<ConfirmProvider><Guarded /></ConfirmProvider>)
+  await pressAndConfirm("Beta")
+  expect(document.activeElement).toBe(region("Details"))
+  await pressAndConfirm("Back to the list")
+  expect(document.activeElement).toBe(button("Beta"))
+})
+
+test("a detail that closes behind an open dialog waits for the reader to leave it", async () => {
+  setViewport(true)
+  const page = (selected: string | null, dialog: "open" | "closing" | "none") => (
+    <>
+      <Example selected={selected} onSelectedChange={() => {}} />
+      {dialog !== "none" && (
+        <div role="dialog" data-open={dialog === "open" ? "" : undefined}><input aria-label="Name" /></div>
+      )}
+    </>
+  )
+  for (const ending of ["closing", "none"] as const) {
+    const { rerender, unmount } = render(page("b", "open"))
+    screen.getByLabelText("Note").focus()
+    const name = screen.getByLabelText("Name")
+    name.focus()
+    rerender(page(null, "open"))
+    expect(document.activeElement).toBe(name)
+    rerender(page(null, ending))
+    await waitFor(() => expect(document.activeElement).toBe(button("Beta")))
+    unmount()
+  }
+})
+
+test("a dialog opened from elsewhere in the page keeps its own way back", async () => {
+  setViewport(true)
+  const page = (selected: string | null, isOpen: boolean) => (
+    <>
+      <Example selected={selected} onSelectedChange={() => {}} />
+      <div role="dialog" data-open={isOpen ? "" : undefined}><input aria-label="Name" /></div>
+    </>
+  )
+  const { rerender } = render(page("b", true))
+  screen.getByLabelText("Search the site").focus()
+  const name = screen.getByLabelText("Name")
+  name.focus()
+  rerender(page(null, true))
+  rerender(page(null, false))
+  await act(() => new Promise((done) => setTimeout(done, 20)))
+  expect(document.activeElement).toBe(name)
+})
+
+test("inside a dialog of its own, focus moves as on a page", () => {
+  setViewport(true)
+  render(<div role="dialog" data-open=""><Example /></div>)
+  // Safari does not focus a button that is clicked, so the focus is still up here.
+  screen.getByLabelText("Search the site").focus()
+  fireEvent.click(button("Beta"))
+  expect(document.activeElement).toBe(region("Details"))
+  fireEvent.click(button("Back to the list"))
+  expect(document.activeElement).toBe(button("Beta"))
+})
+
+test("a detail that closes with the focus on nothing puts it on the item", () => {
+  setViewport(true)
+  const { rerender } = render(<Example selected="b" onSelectedChange={() => {}} />)
+  expect(document.activeElement).toBe(document.body)
+  rerender(<Example selected={null} onSelectedChange={() => {}} />)
+  expect(document.activeElement).toBe(button("Beta"))
 })
 
 /** An address that decides, as with a router: no `onSelectedChange` on the way in. */
