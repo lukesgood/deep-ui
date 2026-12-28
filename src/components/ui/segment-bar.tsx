@@ -20,6 +20,8 @@ const TONE_CLASS: Record<SegmentTone, string> = {
   idle: "bg-[var(--dp-idle)]",
 }
 
+const DEFAULT_MAX_BLOCKS = 30
+
 /** How many things are in each state, as blocks with a legend under them.
  *
  *  The legend is always drawn and the blocks are `aria-hidden`: colour alone does
@@ -30,7 +32,7 @@ const TONE_CLASS: Record<SegmentTone, string> = {
  *  slivers, so each state becomes one block as wide as its share. */
 function SegmentBar({
   segments,
-  maxBlocks = 30,
+  maxBlocks = DEFAULT_MAX_BLOCKS,
   emptyLabel,
   className,
   ...props
@@ -46,7 +48,8 @@ function SegmentBar({
     .map((s) => ({ ...s, count: Number.isFinite(s.count) ? Math.max(0, Math.floor(s.count)) : 0 }))
     .filter((s) => s.count > 0)
   const total = shown.reduce((sum, s) => sum + s.count, 0)
-  const proportional = total > maxBlocks
+  // No total is above NaN or Infinity, and then every item would get an element.
+  const proportional = total > (Number.isFinite(maxBlocks) ? maxBlocks : DEFAULT_MAX_BLOCKS)
 
   const blocks: { tone: SegmentTone; grow: number }[] =
     total === 0
@@ -70,7 +73,7 @@ function SegmentBar({
         ))}
       </div>
       {total === 0 ? (
-        <p className="text-xs text-muted-foreground">{empty}</p>
+        <p data-slot="segment-bar-empty" className="text-xs text-muted-foreground">{empty}</p>
       ) : (
         <ul data-slot="segment-bar-legend" className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {shown.map((s, i) => (

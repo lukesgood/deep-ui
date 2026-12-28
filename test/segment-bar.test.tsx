@@ -20,6 +20,32 @@ test("past maxBlocks, one state is one proportional block", () => {
   expect(blocks().map((b) => [b.dataset.tone, b.style.flexGrow])).toEqual([["good", "30"], ["bad", "1"]])
 })
 
+test("a limit that is not a number falls back to the usual one", () => {
+  for (const maxBlocks of [NaN, Infinity, -Infinity]) {
+    const { unmount } = render(<SegmentBar maxBlocks={maxBlocks} segments={[seg(5000), seg(1, "bad", "Late")]} />)
+    expect(blocks(), String(maxBlocks)).toHaveLength(2)
+    unmount()
+    const few = render(<SegmentBar maxBlocks={maxBlocks} segments={[seg(30)]} />)
+    expect(blocks(), String(maxBlocks)).toHaveLength(30)
+    few.unmount()
+  }
+})
+
+/** Written out rather than read from the component. A tone that borrows its neighbour's
+ *  colour still has the right name in the legend, and only the picture is wrong. */
+test("each tone is painted with its own token, on the bar and in the legend", () => {
+  const TOKENS: Record<SegmentTone, string> = {
+    done: "--dp-done", good: "--dp-good", active: "--dp-accent", warn: "--dp-warn", bad: "--dp-bad", idle: "--dp-idle",
+  }
+  const tones = Object.keys(TOKENS) as SegmentTone[]
+  render(<SegmentBar segments={tones.map((tone) => seg(1, tone, tone))} />)
+  const marks = screen.getAllByRole("listitem").map((li) => li.querySelector('[aria-hidden="true"]')!)
+  for (const [i, tone] of tones.entries()) {
+    expect([...blocks()[i].classList], tone).toContain(`bg-[var(${TOKENS[tone]})]`)
+    expect([...marks[i].classList], tone).toContain(`bg-[var(${TOKENS[tone]})]`)
+  }
+})
+
 test("the legend says every state and its count in words", () => {
   render(<SegmentBar segments={[seg(3), seg(2, "bad", "Late")]} />)
   expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["On track 3", "Late 2"])
@@ -35,7 +61,7 @@ test("an empty state is left out of both", () => {
 test("nothing at all is one idle block and a sentence", () => {
   render(<SegmentBar segments={[]} />)
   expect(blocks().map((b) => b.dataset.tone)).toEqual(["idle"])
-  expect(screen.getByText("Nothing yet")).toBeTruthy()
+  expect(document.querySelector('[data-slot="segment-bar-empty"]')!.textContent).toBe("Nothing yet")
 })
 
 test("the empty sentence follows the prop, then the provider", () => {
@@ -50,7 +76,7 @@ test("the empty sentence follows the prop, then the provider", () => {
 })
 
 test("a count that is not a count is treated as none", () => {
-  render(<SegmentBar segments={[seg(NaN), seg(-4, "warn", "At risk"), seg(2.9, "bad", "Late")]} />)
+  render(<SegmentBar segments={[seg(NaN), seg(Infinity, "good", "Endless"), seg(-4, "warn", "At risk"), seg(2.9, "bad", "Late")]} />)
   expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Late 2"])
   expect(blocks()).toHaveLength(2)
 })
