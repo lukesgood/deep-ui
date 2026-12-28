@@ -17,6 +17,7 @@ import { vi } from "vitest"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertDialog, AlertDialogContent, AlertDialogTitle } from "@/components/ui/alert-dialog"
+import { AppFrame, AppFrameMain, AppRail, AppRailItem, AppTabBar, AppTabBarItem, AppWorkspace } from "@/components/ui/app-frame"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Breadcrumb, BreadcrumbItem, BreadcrumbList, BreadcrumbPage } from "@/components/ui/breadcrumb"
@@ -56,6 +57,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarMenuSkeleton, SidebarProvider, SidebarRail, SidebarSeparator, SidebarTrigger } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Slider, SliderLabel, SliderTrack, SliderValue } from "@/components/ui/slider"
+import { Stage, StageActions, StageFigure, StageSummary, StageTitle } from "@/components/ui/stage"
 import { Stat, StatHint, StatLabel, StatValue } from "@/components/ui/stat"
 import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -102,6 +104,19 @@ export const CASES: Record<string, React.ReactNode> = {
         <AlertDialogTitle>Title</AlertDialogTitle>
       </AlertDialogContent>
     </AlertDialog>
+  ),
+  "app-frame": (
+    <AppFrame>
+      <AppRail label="Main">
+        <AppRailItem href="#goals" icon={<svg />} current>Goals</AppRailItem>
+        <AppRailItem href="#inbox" icon={<svg />} badge={7}>Inbox</AppRailItem>
+      </AppRail>
+      <AppFrameMain><AppWorkspace>Work</AppWorkspace></AppFrameMain>
+      <AppTabBar label="Main">
+        <AppTabBarItem href="#goals" icon={<svg />} current>Goals</AppTabBarItem>
+        <AppTabBarItem href="#inbox" icon={<svg />} badge={7}>Inbox</AppTabBarItem>
+      </AppTabBar>
+    </AppFrame>
   ),
   avatar: <Avatar><AvatarFallback>LH</AvatarFallback></Avatar>,
   badge: <Badge>Badge</Badge>,
@@ -307,6 +322,14 @@ export const CASES: Record<string, React.ReactNode> = {
   skeleton: <Skeleton className="h-4 w-20" />,
   slider: (
     <Slider defaultValue={50}><SliderLabel>Label</SliderLabel><SliderValue /><SliderTrack /></Slider>
+  ),
+  stage: (
+    <Stage>
+      <StageTitle>Title</StageTitle>
+      <StageActions><Button>Add</Button></StageActions>
+      <StageFigure label="Average progress" value={59} unit="%" />
+      <StageSummary>Summary</StageSummary>
+    </Stage>
   ),
   stat: (
     <dl><Stat><StatLabel>Label</StatLabel><StatValue>3</StatValue><StatHint>Hint</StatHint></Stat></dl>

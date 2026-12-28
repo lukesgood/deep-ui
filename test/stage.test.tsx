@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 
 import { Sidebar, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar"
+import { Stage, StageActions, StageFigure, StageSummary, StageTitle } from "@/components/ui/stage"
 import { Stat, StatHint, StatLabel, StatValue } from "@/components/ui/stat"
 
 afterEach(cleanup)
@@ -77,4 +78,35 @@ test("a stat is a term and its values, and a bad one uses the text step", () => 
   expect(slot("stat-hint")!.tagName).toBe("DD")
   // --dp-bad is for shapes; a number is read, so it takes the step made for text.
   expect(slot("stat-value")!.className).toContain("--dp-bad-text")
+})
+
+test("a figure is read as one thing, with what it measures", () => {
+  render(<StageFigure label="Average progress" value={59} unit="%" />)
+  expect(slot("stage-figure")!.textContent).toBe("Average progress: 59%")
+})
+
+test("a figure without a unit is only its value", () => {
+  render(<StageFigure label="Open items" value={0} />)
+  expect(slot("stage-figure")!.textContent).toBe("Open items: 0")
+})
+
+test("a stage inside a page is not a second header", () => {
+  render(<Stage render={<div />}><StageTitle render={<h2 />}>Item</StageTitle></Stage>)
+  expect(screen.queryByRole("banner")).toBeNull()
+  expect(screen.getByRole("heading", { level: 2, name: "Item" })).toBeTruthy()
+  expect(slot("stage")!.classList.contains("dp-stage")).toBe(true)
+})
+
+test("a stage is the page's header, and its title the page's heading", () => {
+  render(
+    <Stage>
+      <StageTitle>Goals</StageTitle>
+      <StageActions><button type="button">Add</button></StageActions>
+      <StageSummary>Three days left.</StageSummary>
+    </Stage>
+  )
+  expect(slot("stage")!.tagName).toBe("HEADER")
+  expect(screen.getByRole("heading", { level: 1, name: "Goals" })).toBeTruthy()
+  expect(slot("stage-actions")!.contains(screen.getByRole("button", { name: "Add" }))).toBe(true)
+  expect(slot("stage-summary")!.textContent).toBe("Three days left.")
 })

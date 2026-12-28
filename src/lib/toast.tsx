@@ -69,7 +69,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         data-slot="toast-viewport"
         role="region"
         aria-label={strings["toast.region"]}
-        className="fixed bottom-4 right-4 z-[var(--dp-z-toast)] flex flex-col gap-2"
+        className="fixed right-4 bottom-[calc(1rem+var(--dp-bottom-inset))] z-[var(--dp-z-toast)] flex flex-col gap-2"
       >
         {toasts.map((t) => {
           const { icon: Icon, color } = TONE[t.type]
