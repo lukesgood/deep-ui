@@ -10,7 +10,20 @@ your own copy, not just what moved in this repo.
 
 ## [Unreleased]
 
-Nothing yet.
+Only the gallery and the README's pictures. Nothing under `src/` or `templates/` changed.
+
+**In your copy:** nothing.
+
+### Changed
+
+- The gallery opens on the navy stage in the indigo accent, with the whole screens first.
+  The accent a copy starts with is still aqua.
+- The README opens with a whole screen, and its pictures show the gallery as it is now.
+
+### Fixed
+
+- The gallery scrolled sideways on a phone, and its menu stopped following the page after
+  a visit to a template.
 
 ## [0.2.0] — 2026-12-28
 

@@ -12,13 +12,20 @@ import { SignIn } from "../../../templates/sign-in"
  *  the repo root and import the primitives through the same `@/*` alias an app would,
  *  so what you see here is what you would get by copying the file. */
 export const TEMPLATES = [
-  { id: "overview", title: "Overview", render: Overview },
-  { id: "list-detail", title: "List and detail", render: ListDetailTemplate },
-  { id: "sign-in", title: "Sign in", render: SignIn },
-  { id: "profile", title: "Your account", render: Profile },
-  { id: "settings", title: "Settings", render: Settings },
-  { id: "data-table", title: "Data table", render: DataTable },
-  { id: "assistant-shell", title: "Assistant shell", render: AssistantShell },
+  { id: "overview", title: "Overview", render: Overview,
+    note: "How it is going, what to do first, and the things themselves." },
+  { id: "list-detail", title: "List and detail", render: ListDetailTemplate,
+    note: "A list beside the thing you opened. One at a time on a phone." },
+  { id: "sign-in", title: "Sign in", render: SignIn,
+    note: "A passkey first, then a password or a link by mail." },
+  { id: "profile", title: "Your account", render: Profile,
+    note: "The account screen." },
+  { id: "settings", title: "Settings", render: Settings,
+    note: "Choices in groups, and a save bar that waits for a change." },
+  { id: "data-table", title: "Data table", render: DataTable,
+    note: "Rows with a filter, a sort and pages." },
+  { id: "assistant-shell", title: "Assistant shell", render: AssistantShell,
+    note: "An app with the assistant docked on its right." },
 ] as const
 
 /** `#/t/<id>` swaps the whole page for a template. The prefix keeps it clear of the

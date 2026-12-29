@@ -1,5 +1,7 @@
 # Deep
 
+[![The overview template: its heading, one large number and the menu on a navy stage, the work on a light surface beside it](docs/gallery-stage.jpg)](https://lukesgood.github.io/deep-ui/)
+
 **Layered depth, one aqua current by default.** Neutrals are slate hue-biased toward the aqua accent
 rather than left at a default grey, elevation is carried by a two-stop shadow plus a faint
 top hairline, and a single gradient does all the emphasis work. An app can swap the aqua for
@@ -24,12 +26,14 @@ The `dp` in `--dp-*` and `.dp-*` is this system's name, not that one's.
 
 | | |
 |---|---|
-| ![Tokens, light theme](docs/gallery-light.jpg) | ![Tokens, dark theme](docs/gallery-dark.jpg) |
+| ![The gallery, light theme](docs/gallery-light.jpg) | ![The gallery, dark theme](docs/gallery-dark.jpg) |
 | ![Form controls](docs/gallery-forms.jpg) | ![An assistant panel](docs/gallery-assistant.jpg) |
-| ![The overview template, its heading and menu on the navy stage](docs/gallery-stage.jpg) | |
 
-The first two are the same page — the theme is one class on `<html>`. The last is a whole
-screen from [`templates/`](#templates), on [the stage](#the-stage).
+The first two are the same page — the theme is one class on `<html>`. The picture at the top
+is a whole screen from [`templates/`](#templates), on [the stage](#the-stage).
+
+All of them wear the indigo accent. A copy starts in aqua, and `data-dp-accent="indigo"` on
+`<html>` is what changes it. The stage has its own bright aqua in both.
 
 ---
 
