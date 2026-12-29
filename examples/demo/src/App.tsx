@@ -1,20 +1,20 @@
 import { useEffect, useState } from "react"
 import {
-  ArrowLeft, Blocks, ClipboardList, Database, Layers, LayoutTemplate, MessageSquare,
+  ArrowLeft, ArrowRight, Blocks, ClipboardList, Database, Layers, LayoutTemplate, MessageSquare,
   Moon, Palette, PanelTop, Radio, Sun, SwatchBook, Table2, Type,
 } from "lucide-react"
 
+import { AppFrameMain, AppWorkspace } from "@/components/ui/app-frame"
 import { Button } from "@/components/ui/button"
-import {
-  Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb"
-import { Separator } from "@/components/ui/separator"
+import { Card } from "@/components/ui/card"
 import {
   Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent,
-  SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton,
+  SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton,
   SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger,
 } from "@/components/ui/sidebar"
+import {
+  Stage, StageActions, StageFigure, StageSummary, StageTitle,
+} from "@/components/ui/stage"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { ToastProvider } from "@/lib/toast"
 import { ConfirmProvider } from "@/lib/confirm"
@@ -22,10 +22,19 @@ import { ConfirmProvider } from "@/lib/confirm"
 import { SECTIONS } from "./Gallery"
 import { TEMPLATES, useTemplateRoute } from "./Templates"
 
+/** The screens come first on the page, so they are first in its menu. */
+const ANCHORS = [
+  { id: "templates", title: "Whole screens" },
+  ...SECTIONS.map(({ id, title }) => ({ id, title })),
+]
+
 const ICONS = {
   Palette, Type, Layers, Blocks, Table2, Radio, Database, ClipboardList, MessageSquare,
   PanelTop,
 } as const
+
+/** Counted, because a number typed in here is wrong the day a file is added. */
+const PRIMITIVES = Object.keys(import.meta.glob("../../../src/components/ui/*.tsx")).length
 
 /** The template ships no theme switcher on purpose — dark mode is just a `.dark`
  *  class on an ancestor. This is the four lines an app needs to drive it. */
@@ -39,9 +48,10 @@ function useTheme() {
   return [dark, () => setDark((d) => !d)] as const
 }
 
-/** The accent is an attribute on `<html>`, where `.dark` is too. Without it, aqua. */
+/** The accent is an attribute on `<html>`, where `.dark` is too. Without it, aqua. The
+ *  gallery opens in indigo; a copy of the template is aqua until it asks for this. */
 function useAccent() {
-  const [indigo, setIndigo] = useState(false)
+  const [indigo, setIndigo] = useState(true)
   useEffect(() => {
     if (indigo) document.documentElement.dataset.dpAccent = "indigo"
     else delete document.documentElement.dataset.dpAccent
@@ -76,11 +86,15 @@ export default function App() {
   const appearance = (
     <Appearance dark={dark} onThemeToggle={toggleTheme} indigo={indigo} onAccentToggle={toggleAccent} />
   )
-  const [active, setActive] = useState<string>(SECTIONS[0].id)
+  const [active, setActive] = useState(ANCHORS[0].id)
   const template = useTemplateRoute()
 
   // Highlight the nav entry for whatever section is nearest the top of the viewport.
+  // Again after each template, because coming back draws the sections anew.
   useEffect(() => {
+    if (template) return
+    // The browser looked for the anchor before these sections were there to be found.
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView()
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries
@@ -90,12 +104,12 @@ export default function App() {
       },
       { rootMargin: "-72px 0px -70% 0px" }
     )
-    SECTIONS.forEach((s) => {
+    ANCHORS.forEach((s) => {
       const el = document.getElementById(s.id)
       if (el) observer.observe(el)
     })
     return () => observer.disconnect()
-  }, [])
+  }, [template])
 
   // A template is a whole screen, so it gets the whole viewport rather than being
   // squeezed into a card in the gallery.
@@ -109,7 +123,7 @@ export default function App() {
                   starts at the very top and would lie over the way back. The bar stays
                   put there, and the menus below start under it. */}
               <div className="flex h-10 shrink-0 items-center gap-3 border-b bg-background px-3 md:sticky md:top-0 md:z-[var(--dp-z-sticky)]">
-                <Button variant="ghost" size="sm" render={<a href="#templates" />}>
+                <Button variant="ghost" size="sm" nativeButton={false} render={<a href="#templates" />}>
                   <ArrowLeft /> Gallery
                 </Button>
                 <span className="text-sm text-muted-foreground">{template.title}</span>
@@ -129,8 +143,8 @@ export default function App() {
     <ToastProvider>
       <ConfirmProvider>
         <TooltipProvider>
-          <SidebarProvider>
-            <Sidebar collapsible="icon">
+          <SidebarProvider className="bg-[var(--dp-stage)]">
+            <Sidebar collapsible="icon" tone="stage">
               <SidebarHeader>
                 <div className="flex items-center gap-2 px-2 py-1.5">
                   <div className="dp-gradient grid size-7 shrink-0 place-items-center rounded-lg">
@@ -151,6 +165,16 @@ export default function App() {
                   <SidebarGroupLabel>Gallery</SidebarGroupLabel>
                   <SidebarGroupContent>
                     <SidebarMenu>
+                      <SidebarMenuItem>
+                        <SidebarMenuButton
+                          isActive={active === "templates"}
+                          tooltip="Whole screens"
+                          render={<a href="#templates" />}
+                        >
+                          <LayoutTemplate />
+                          <span>Whole screens</span>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
                       {SECTIONS.map((s) => {
                         const Icon = ICONS[s.icon]
                         return (
@@ -204,59 +228,87 @@ export default function App() {
               <SidebarRail />
             </Sidebar>
 
-            <SidebarInset>
-              <header className="sticky top-0 z-[var(--dp-z-sticky)] flex h-12 shrink-0 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur">
+            <AppFrameMain>
+              {/* The page is long, so the menu button and the switches stay in reach. The
+                  stage under this bar is the same navy and scrolls away. */}
+              <div className="dp-stage sticky top-0 z-[var(--dp-z-sticky)] flex h-12 shrink-0 items-center gap-2 px-3">
                 <SidebarTrigger />
-                <Separator orientation="vertical" className="mr-1 h-4" />
-                <Breadcrumb>
-                  <BreadcrumbList>
-                    <BreadcrumbItem>
-                      <BreadcrumbLink href="#tokens">
-                        Design system
-                      </BreadcrumbLink>
-                    </BreadcrumbItem>
-                    <BreadcrumbSeparator />
-                    <BreadcrumbItem>
-                      <BreadcrumbPage>
-                        {SECTIONS.find((s) => s.id === active)?.title ?? "Tokens"}
-                      </BreadcrumbPage>
-                    </BreadcrumbItem>
-                  </BreadcrumbList>
-                </Breadcrumb>
+                <span className="truncate text-sm text-muted-foreground">
+                  {ANCHORS.find((s) => s.id === active)?.title}
+                </span>
                 {appearance}
-              </header>
-
-              <div className="mx-auto w-full max-w-5xl flex-1 space-y-14 px-5 py-10">
-                <div className="space-y-3">
-                  <h1 className="font-heading text-3xl font-semibold tracking-tight">
-                    <span className="dp-gradient-text">Deep</span> design system
-                  </h1>
-                  <p className="max-w-2xl text-sm text-muted-foreground">
-                    Every token and every primitive in the template, rendered from
-                    <code className="mx-1 rounded bg-muted px-1 py-px font-mono text-[0.85em]">
-                      ../../src
-                    </code>
-                    with no copies. Toggle the theme and the accent in the top right — nothing
-                    on this page hardcodes a colour, so the whole gallery follows.
+              </div>
+              <Stage className="pt-1 md:pt-1">
+                <StageTitle>Deep design system</StageTitle>
+                <StageActions>
+                  <Button variant="outline" nativeButton={false}
+                    render={<a href="https://github.com/lukesgood/deep-ui" />}>
+                    Source
+                  </Button>
+                  <Button nativeButton={false} render={<a href="#/t/overview" />}>
+                    Open a screen <ArrowRight />
+                  </Button>
+                </StageActions>
+                <StageFigure label="Primitives" value={PRIMITIVES} />
+                <StageSummary>
+                  <p className="text-base text-pretty md:text-lg">
+                    primitives and {TEMPLATES.length} whole screens, to copy and make your own.
                   </p>
-                </div>
-                {SECTIONS.map((s) => (
-                  <section key={s.id} id={s.id} className="scroll-mt-16 space-y-5">
+                  <p className="max-w-2xl text-muted-foreground">
+                    Everything here is rendered from the source, and nothing hardcodes a
+                    colour: switch the theme and the accent in the top right. This page wears
+                    the indigo accent; a copy starts in aqua.
+                  </p>
+                </StageSummary>
+              </Stage>
+
+              <AppWorkspace className="px-5 py-8 md:p-8">
+                <div className="mx-auto w-full max-w-5xl space-y-14">
+                  <section id="templates" className="scroll-mt-16 space-y-5">
                     <div className="space-y-1">
                       <h2 className="font-heading text-lg font-semibold tracking-tight">
-                        {s.title}
+                        Whole screens
                       </h2>
-                      <p className="text-sm text-muted-foreground">{s.note}</p>
+                      <p className="text-sm text-muted-foreground">
+                        Each is one file in <code className="font-mono">templates/</code>. Open
+                        one, then copy it.
+                      </p>
                     </div>
-                    <s.render />
+                    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                      {TEMPLATES.map((t) => (
+                        <li key={t.id} className="min-w-0">
+                          <Card className="relative h-full gap-1 p-4 transition-colors focus-within:ring-2 focus-within:ring-ring hover:bg-accent">
+                            <h3 className="flex items-center justify-between gap-3 text-sm font-semibold">
+                              {/* The link covers the card, and is named by the title alone. */}
+                              <a href={`#/t/${t.id}`} className="outline-none after:absolute after:inset-0">
+                                {t.title}
+                              </a>
+                              <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                            </h3>
+                            <p className="mt-1 text-xs text-muted-foreground">{t.note}</p>
+                          </Card>
+                        </li>
+                      ))}
+                    </ul>
                   </section>
-                ))}
-                <footer className="border-t pt-6 pb-4 text-xs text-muted-foreground">
-                  MIT licensed. The primitives derive from shadcn/ui and are built on
-                  Base UI — see the README for full credits.
-                </footer>
-              </div>
-            </SidebarInset>
+                  {SECTIONS.map((s) => (
+                    <section key={s.id} id={s.id} className="scroll-mt-16 space-y-5">
+                      <div className="space-y-1">
+                        <h2 className="font-heading text-lg font-semibold tracking-tight">
+                          {s.title}
+                        </h2>
+                        <p className="text-sm text-muted-foreground">{s.note}</p>
+                      </div>
+                      <s.render />
+                    </section>
+                  ))}
+                  <footer className="border-t pt-6 pb-4 text-xs text-muted-foreground">
+                    MIT licensed. The primitives derive from shadcn/ui and are built on
+                    Base UI — see the README for full credits.
+                  </footer>
+                </div>
+              </AppWorkspace>
+            </AppFrameMain>
           </SidebarProvider>
         </TooltipProvider>
       </ConfirmProvider>

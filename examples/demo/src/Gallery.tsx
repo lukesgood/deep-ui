@@ -128,7 +128,8 @@ function Panel({ title, note, children, source, className = "" }: {
   className?: string
 }) {
   return (
-    <Card className={className}>
+    // `min-w-0`, or one long word in a panel makes the whole page scroll sideways.
+    <Card className={`min-w-0 ${className}`}>
       <CardHeader className="gap-1 p-4">
         <CardTitle className="text-sm">{title}</CardTitle>
         {note && <CardDescription className="text-xs">{note}</CardDescription>}
